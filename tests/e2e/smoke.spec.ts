@@ -1,9 +1,12 @@
+import { mkdtempSync, rmSync } from 'fs'
+import { tmpdir } from 'os'
+import { join, resolve } from 'path'
 import { expect, test, _electron as electron } from '@playwright/test'
-import { resolve } from 'path'
 
-test('launches SIMBIOSIS AI with pure white identity and working navigation', async () => {
+test('minimalist SIMBIOSIS AI navigation, themes, and GitHub integration', async () => {
+  const tempUserData = mkdtempSync(join(tmpdir(), 'simbiosis-e2e-'))
   const app = await electron.launch({
-    args: [resolve(__dirname, '../../out/main/index.js')],
+    args: [resolve(__dirname, '../../out/main/index.js'), `--user-data-dir=${tempUserData}`],
     env: {
       ...process.env,
       DISPLAY: process.env.DISPLAY || ':0'
@@ -18,47 +21,27 @@ test('launches SIMBIOSIS AI with pure white identity and working navigation', as
     await window.waitForLoadState('domcontentloaded')
     await expect(window.getByText('Bienvenido a SIMBIOSIS AI')).toBeVisible()
 
-    // Confirm theme attribute is active and body background is rendered
-    const bgColor = await window.evaluate(() => getComputedStyle(document.body).backgroundColor)
-    expect(bgColor).toMatch(/^rgb\(/)
+    // Confirm removed modules are no longer in navigation
+    await expect(window.getByRole('link', { name: 'Embudo DeepSeek' })).toHaveCount(0)
+    await expect(window.getByRole('link', { name: 'API Studio' })).toHaveCount(0)
+    await expect(window.getByRole('link', { name: 'Proyectos' })).toHaveCount(0)
+    await expect(window.getByRole('link', { name: 'Tareas' })).toHaveCount(0)
+    await expect(window.getByRole('link', { name: 'Biblioteca' })).toHaveCount(0)
+    await expect(window.getByRole('link', { name: 'Prompt Studio' })).toHaveCount(0)
 
-    // Verify Embudo DeepSeek (Zeus Harness + OpenCode bridge)
-    await window.getByRole('link', { name: 'Embudo DeepSeek' }).click()
-    await expect(window.getByRole('heading', { name: 'Embudo DeepSeek', exact: true })).toBeVisible()
-    await expect(window.getByText('Protocolo Zeus')).toBeVisible()
-    await expect(window.getByRole('button', { name: /Ejecutar Arnés DeepSeek/i })).toBeVisible()
-    await expect(window.getByRole('heading', { name: /OpenCode \(con tu API de DeepSeek\)/i })).toBeVisible()
+    // Verify GitHub integration page
+    await window.getByRole('link', { name: 'GitHub' }).click()
+    await expect(window.getByRole('heading', { name: 'GitHub', exact: true })).toBeVisible()
 
-    // Verify API Studio
-    await window.getByRole('link', { name: 'API Studio' }).click()
-    await expect(window.getByRole('heading', { name: 'API Studio', exact: true })).toBeVisible()
-    await window.getByRole('button', { name: /Claves y Modelos/i }).click()
-    await expect(window.getByRole('heading', { name: 'DeepSeek', exact: true })).toBeVisible()
-    await expect(window.getByRole('heading', { name: 'OpenAI (ChatGPT)', exact: true })).toBeVisible()
-
-    // Navigate through core sections
-    await window.getByRole('link', { name: 'Proyectos' }).click()
-    await expect(window.getByRole('heading', { name: 'Proyectos', exact: true })).toBeVisible()
-
-    await window.getByRole('link', { name: 'Tareas' }).click()
-    await expect(window.getByRole('heading', { name: 'Tareas', exact: true })).toBeVisible()
-
-    await window.getByRole('link', { name: 'Biblioteca' }).click()
-    await expect(window.getByRole('heading', { name: 'Biblioteca documental', exact: true })).toBeVisible()
-
-    await window.getByRole('link', { name: 'Prompt Studio' }).click()
-    await expect(window.getByRole('heading', { name: 'Prompt Studio', exact: true })).toBeVisible()
-
+    // Verify Integraciones page
     await window.getByRole('link', { name: 'Integraciones' }).click()
     await expect(window.getByRole('heading', { name: 'Integraciones', exact: true })).toBeVisible()
-    // Verify real Linux detection shows OpenCode and Git
-    await expect(window.getByText('OpenCode', { exact: true }).first()).toBeVisible()
-    await expect(window.getByText('Git', { exact: true }).first()).toBeVisible()
 
+    // Verify Settings & all themes
     await window.getByRole('link', { name: 'Configuración' }).click()
     await expect(window.getByRole('heading', { name: 'Configuración', exact: true })).toBeVisible()
+    await expect(window.getByText('Temas y apariencia')).toBeVisible()
 
-    // Switch to Dark Mode and a Dopamine theme, verify data-theme updates
     await window.getByRole('button', { name: /Modo Oscuro/i }).click()
     await expect(window.locator('html')).toHaveAttribute('data-theme', 'dark')
     await window.getByRole('button', { name: /Menta Eléctrica/i }).click()
@@ -69,5 +52,6 @@ test('launches SIMBIOSIS AI with pure white identity and working navigation', as
     expect(errors).toEqual([])
   } finally {
     await app.close()
+    rmSync(tempUserData, { recursive: true, force: true })
   }
 })

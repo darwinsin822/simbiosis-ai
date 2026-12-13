@@ -8,93 +8,6 @@ export type WorkspaceLayoutMode = 'single' | 'dual' | 'quad' | 'focus'
 
 export type DualOrientation = 'horizontal' | 'vertical'
 
-export type ProjectStatus = 'activo' | 'pausado' | 'archivado' | 'completado'
-
-export type TaskStatus = 'pendiente' | 'en_progreso' | 'en_revision' | 'completada' | 'cancelada'
-
-export type TaskPriority = 'baja' | 'media' | 'alta' | 'critica'
-
-export type PromptCategory =
-  | 'Programación'
-  | 'Investigación'
-  | 'Arquitectura de software'
-  | 'Diseño'
-  | 'Análisis'
-  | 'Redacción'
-  | 'Automatización'
-  | 'Resolución de problemas'
-
-export type DocumentKind = 'texto' | 'markdown' | 'pdf' | 'imagen' | 'codigo' | 'nota' | 'otro'
-
-export interface Project {
-  id: string
-  name: string
-  description: string
-  objectives: string
-  status: ProjectStatus
-  rootPath: string | null
-  createdAt: string
-  updatedAt: string
-}
-
-export interface Task {
-  id: string
-  projectId: string | null
-  title: string
-  description: string
-  priority: TaskPriority
-  status: TaskStatus
-  assignedProvider: AIProviderId | null
-  dueDate: string | null
-  notes: string
-  createdAt: string
-  updatedAt: string
-}
-
-export interface DocumentRecord {
-  id: string
-  projectId: string | null
-  name: string
-  filePath: string
-  mimeType: string
-  kind: DocumentKind
-  sizeBytes: number
-  isReadableText: boolean
-  category: string
-  notes: string
-  createdAt: string
-  updatedAt: string
-}
-
-export interface Note {
-  id: string
-  projectId: string
-  title: string
-  content: string
-  createdAt: string
-  updatedAt: string
-}
-
-export interface Decision {
-  id: string
-  projectId: string
-  title: string
-  rationale: string
-  outcome: string
-  createdAt: string
-}
-
-export interface PromptTemplate {
-  id: string
-  projectId: string | null
-  title: string
-  category: PromptCategory
-  content: string
-  lastResult: string
-  createdAt: string
-  updatedAt: string
-}
-
 export interface AIProviderRecord {
   id: AIProviderId
   name: string
@@ -136,104 +49,8 @@ export interface AppSettings {
   opencodeServerUrl: string
   opencodeBinaryPath: string
   antigravityPath: string
-  activeProjectId: string
   sidebarCollapsed: boolean
   confirmExternalLinks: boolean
-}
-
-export interface ApiProviderConfig {
-  providerId: AIProviderId
-  enabled: boolean
-  hasKey: boolean
-  maskedKey: string
-  encrypted: boolean
-  baseUrl: string
-  model: string
-  systemPrompt: string
-  temperature: number
-  updatedAt: string
-}
-
-export interface ApiConversation {
-  id: string
-  title: string
-  projectId: string | null
-  createdAt: string
-  updatedAt: string
-}
-
-export interface ApiMessage {
-  id: string
-  conversationId: string
-  providerId: AIProviderId | null
-  role: 'user' | 'assistant' | 'system'
-  content: string
-  model: string | null
-  latencyMs: number | null
-  promptTokens: number | null
-  completionTokens: number | null
-  error: string | null
-  createdAt: string
-}
-
-export interface ApiTestResult {
-  ok: boolean
-  providerId: AIProviderId
-  model: string
-  latencyMs: number
-  message: string
-}
-
-export interface ApiChatSendResult {
-  userMessage: ApiMessage
-  replies: ApiMessage[]
-}
-
-export type FunnelSource = AIProviderId | 'manual' | 'clipboard'
-
-export type FunnelItemStatus = 'en_cola' | 'procesado' | 'descartado'
-
-export type HarnessModeId =
-  | 'sintesis'
-  | 'arbitraje'
-  | 'auditoria_zeus'
-  | 'fusion_codigo'
-  | 'plan_ejecutable'
-  | 'personalizado'
-
-export interface FunnelItem {
-  id: string
-  projectId: string | null
-  source: FunnelSource
-  sourceUrl: string | null
-  title: string
-  content: string
-  contentSha256: string
-  charCount: number
-  estimatedTokens: number
-  status: FunnelItemStatus
-  selected: boolean
-  createdAt: string
-}
-
-export interface FunnelRun {
-  id: string
-  projectId: string | null
-  mode: HarnessModeId
-  model: string
-  itemIds: string[]
-  instruction: string
-  output: string
-  latencyMs: number | null
-  promptTokens: number | null
-  completionTokens: number | null
-  error: string | null
-  createdAt: string
-}
-
-export interface FunnelAddResult {
-  item: FunnelItem
-  duplicate: boolean
 }
 
 export interface IntegrationInfo {
@@ -260,14 +77,6 @@ export interface GitRepoStatus {
 }
 
 export interface DashboardSummary {
-  activeProject: Project | null
-  recentProjects: Project[]
-  pendingTasks: Task[]
-  totalProjects: number
-  totalTasks: number
-  completedTasks: number
-  totalDocuments: number
-  totalPrompts: number
   recentActivity: ActivityLog[]
   providers: AIProviderRecord[]
 }
@@ -292,4 +101,56 @@ export interface IpcResult<T> {
   ok: boolean
   data?: T
   error?: string
+}
+
+// GitHub integration types
+export interface GitHubUser {
+  login: string
+  name: string | null
+  avatarUrl: string | null
+  htmlUrl: string
+  publicRepos: number
+  totalPrivateRepos: number | null
+  followers: number
+}
+
+export interface GitHubStatus {
+  connected: boolean
+  source: 'gh_cli' | 'token' | 'none'
+  ghAvailable: boolean
+  ghAuthenticated: boolean
+  hasToken: boolean
+  maskedToken: string
+  user: GitHubUser | null
+  error: string | null
+}
+
+export interface GitHubRepo {
+  id: number
+  name: string
+  fullName: string
+  description: string | null
+  htmlUrl: string
+  cloneUrl: string
+  defaultBranch: string
+  language: string | null
+  stargazersCount: number
+  forksCount: number
+  openIssuesCount: number
+  isPrivate: boolean
+  isFork: boolean
+  pushedAt: string
+}
+
+export interface GitHubIssueOrPr {
+  id: number
+  number: number
+  title: string
+  state: string
+  isPullRequest: boolean
+  repoFullName: string
+  htmlUrl: string
+  author: string
+  createdAt: string
+  updatedAt: string
 }

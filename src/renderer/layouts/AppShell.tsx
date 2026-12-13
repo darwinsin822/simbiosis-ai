@@ -1,19 +1,14 @@
 import React, { useState } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import {
-  CheckSquare,
-  Filter,
-  FolderKanban,
-  KeyRound,
+  Github,
   LayoutDashboard,
-  Library,
   MonitorSmartphone,
   Palette,
   PanelLeftClose,
   PanelLeftOpen,
   Plug,
   Settings,
-  Sparkles,
   X
 } from 'lucide-react'
 import { APP_THEMES } from '@shared/constants/themes'
@@ -24,12 +19,7 @@ import { useAppStore } from '@renderer/stores/useAppStore'
 const NAV_ITEMS = [
   { to: '/', label: 'Dashboard', icon: LayoutDashboard, end: true },
   { to: '/workspace', label: 'AI Workspace', icon: MonitorSmartphone },
-  { to: '/funnel', label: 'Embudo DeepSeek', icon: Filter },
-  { to: '/api-studio', label: 'API Studio', icon: KeyRound },
-  { to: '/projects', label: 'Proyectos', icon: FolderKanban },
-  { to: '/tasks', label: 'Tareas', icon: CheckSquare },
-  { to: '/context', label: 'Biblioteca', icon: Library },
-  { to: '/prompts', label: 'Prompt Studio', icon: Sparkles },
+  { to: '/github', label: 'GitHub', icon: Github },
   { to: '/integrations', label: 'Integraciones', icon: Plug },
   { to: '/settings', label: 'Configuración', icon: Settings }
 ]
@@ -50,7 +40,7 @@ export function AppShell(): React.ReactElement {
       <aside
         className={cn(
           'flex h-full shrink-0 flex-col border-r border-[#E5E7EB] bg-white transition-[width] duration-150',
-          collapsed ? 'w-[64px]' : 'w-[232px]'
+          collapsed ? 'w-[64px]' : 'w-[228px]'
         )}
       >
         <div className="flex h-14 items-center justify-between border-b border-[#E5E7EB] px-3.5">

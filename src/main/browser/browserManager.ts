@@ -305,36 +305,6 @@ export class BrowserManager {
     this.repo.logActivity('provider', providerId, 'opened_external', `Abierto en navegador externo: ${def.name}`)
   }
 
-  async captureSelectionOrClipboard(
-    providerId: AIProviderId,
-    clipboardText: string
-  ): Promise<{ content: string; sourceUrl: string; usedSelection: boolean }> {
-    const view = this.views.get(providerId)
-    const fallbackUrl = AI_PROVIDER_MAP[providerId].url
-    let selected = ''
-    let sourceUrl = fallbackUrl
-
-    if (view && !view.webContents.isDestroyed()) {
-      sourceUrl = view.webContents.getURL() || fallbackUrl
-      try {
-        const result = await view.webContents.executeJavaScript(
-          'String(window.getSelection ? window.getSelection().toString() : "")',
-          true
-        )
-        if (typeof result === 'string' && result.trim()) {
-          selected = result.trim()
-        }
-      } catch {
-        // Fallback to clipboard below
-      }
-    }
-
-    if (selected) {
-      return { content: selected, sourceUrl, usedSelection: true }
-    }
-    return { content: clipboardText.trim(), sourceUrl, usedSelection: false }
-  }
-
   disposeAll(): void {
     for (const providerId of Array.from(this.views.keys())) {
       this.closeView(providerId)

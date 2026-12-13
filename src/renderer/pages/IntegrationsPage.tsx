@@ -1,11 +1,10 @@
 import React, { useEffect, useState } from 'react'
-import { ExternalLink, GitBranch, RefreshCw, Terminal } from 'lucide-react'
+import { ExternalLink, FolderOpen, GitBranch, RefreshCw, Terminal } from 'lucide-react'
 import type { GitRepoStatus, IntegrationInfo } from '@shared/types'
 import { Badge, Button, Card, Field, Input } from '@renderer/components/ui/primitives'
 import { useAppStore } from '@renderer/stores/useAppStore'
 
 export function IntegrationsPage(): React.ReactElement {
-  const projects = useAppStore((s) => s.projects)
   const settings = useAppStore((s) => s.settings)
   const updateSettings = useAppStore((s) => s.updateSettings)
   const pushToast = useAppStore((s) => s.pushToast)
@@ -14,10 +13,8 @@ export function IntegrationsPage(): React.ReactElement {
   const [loading, setLoading] = useState(false)
   const [serverUrl, setServerUrl] = useState(settings.opencodeServerUrl)
   const [serverCheck, setServerCheck] = useState<string | null>(null)
-  const [selectedProjectId, setSelectedProjectId] = useState(settings.activeProjectId || '')
+  const [workDir, setWorkDir] = useState('')
   const [gitStatus, setGitStatus] = useState<GitRepoStatus | null>(null)
-
-  const activeProject = projects.find((p) => p.id === selectedProjectId) ?? null
 
   const refreshIntegrations = async () => {
     setLoading(true)
@@ -35,14 +32,19 @@ export function IntegrationsPage(): React.ReactElement {
   }, [settings.opencodeServerUrl])
 
   useEffect(() => {
-    if (!activeProject?.rootPath) {
+    if (!workDir.trim()) {
       setGitStatus(null)
       return
     }
-    void window.simbiosis.integrations.getGitStatus(activeProject.rootPath).then((res) => {
+    void window.simbiosis.integrations.getGitStatus(workDir.trim()).then((res) => {
       if (res.ok && res.data) setGitStatus(res.data)
     })
-  }, [activeProject?.rootPath])
+  }, [workDir])
+
+  const handlePickDir = async () => {
+    const res = await window.simbiosis.dialog.selectDirectory()
+    if (res.ok && res.data) setWorkDir(res.data)
+  }
 
   const handleCheckServer = async () => {
     await updateSettings({ opencodeServerUrl: serverUrl })
@@ -55,13 +57,13 @@ export function IntegrationsPage(): React.ReactElement {
   }
 
   const handleLaunch = async (tool: 'opencode' | 'antigravity' | 'terminal') => {
-    const projectPath = activeProject?.rootPath ?? null
+    const target = workDir.trim() || null
     const res =
       tool === 'opencode'
-        ? await window.simbiosis.integrations.openOpenCode(projectPath)
+        ? await window.simbiosis.integrations.openOpenCode(target)
         : tool === 'antigravity'
-          ? await window.simbiosis.integrations.openAntigravity(projectPath)
-          : await window.simbiosis.integrations.openTerminal(projectPath)
+          ? await window.simbiosis.integrations.openAntigravity(target)
+          : await window.simbiosis.integrations.openTerminal(target)
     if (res.ok && res.data) {
       pushToast(res.data.message, res.data.ok ? 'success' : 'error')
     } else {
@@ -70,12 +72,12 @@ export function IntegrationsPage(): React.ReactElement {
   }
 
   return (
-    <div className="mx-auto w-full max-w-6xl space-y-6 p-6 md:p-8">
+    <div className="mx-auto w-full max-w-5xl space-y-6 p-6 md:p-8">
       <header className="flex flex-wrap items-end justify-between gap-4 border-b border-[#E5E7EB] pb-5">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight text-[#171717]">Integraciones</h1>
           <p className="mt-1 text-sm text-[#737373]">
-            Conexiones locales con OpenCode, Antigravity, Git, Terminal y MCP. SIMBIOSIS AI no modifica instalaciones externas.
+            Conexiones locales con OpenCode, Antigravity, Git, Terminal y MCP.
           </p>
         </div>
         <Button variant="secondary" onClick={() => void refreshIntegrations()} disabled={loading}>
@@ -84,27 +86,21 @@ export function IntegrationsPage(): React.ReactElement {
         </Button>
       </header>
 
-      {/* Project target selector */}
       <Card className="p-4">
         <div className="flex flex-wrap items-end justify-between gap-4">
-          <div className="w-full max-w-sm">
-            <Field
-              label="Proyecto de referencia para abrir en herramientas externas"
-              hint={activeProject?.rootPath ?? 'Este proyecto no tiene un directorio local asignado.'}
-            >
-              <select
-                value={selectedProjectId}
-                onChange={(e) => setSelectedProjectId(e.target.value)}
-                className="flex h-9 w-full rounded-md border border-[#E5E7EB] bg-white px-2.5 text-sm text-[#171717]"
-              >
-                <option value="">Ninguno seleccionado</option>
-                {projects.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.name}
-                  </option>
-                ))}
-              </select>
-            </Field>
+          <div className="flex w-full max-w-md items-end gap-2">
+            <div className="flex-1">
+              <Field label="Directorio de trabajo opcional">
+                <Input
+                  value={workDir}
+                  onChange={(e) => setWorkDir(e.target.value)}
+                  placeholder="/home/usuario/mi-repo"
+                />
+              </Field>
+            </div>
+            <Button variant="secondary" size="icon" onClick={() => void handlePickDir()} title="Explorar">
+              <FolderOpen className="h-4 w-4" />
+            </Button>
           </div>
           {gitStatus ? (
             <div className="flex items-center gap-2 rounded-md border border-[#E5E7EB] bg-[#F7F7F7] px-3 py-2 text-xs">
@@ -113,7 +109,6 @@ export function IntegrationsPage(): React.ReactElement {
                 <span>
                   Rama <strong>{gitStatus.branch}</strong> ·{' '}
                   {gitStatus.clean ? 'limpio' : `${gitStatus.changedFiles} cambios`}
-                  {gitStatus.lastCommit ? ` · ${gitStatus.lastCommit}` : ''}
                 </span>
               ) : (
                 <span className="text-[#737373]">{gitStatus.error}</span>
@@ -123,7 +118,6 @@ export function IntegrationsPage(): React.ReactElement {
         </div>
       </Card>
 
-      {/* OpenCode local server config */}
       <Card className="space-y-3 p-5">
         <h2 className="text-sm font-semibold text-[#171717]">Servidor local de OpenCode</h2>
         <div className="flex flex-wrap items-end gap-2">
@@ -143,7 +137,6 @@ export function IntegrationsPage(): React.ReactElement {
         {serverCheck ? <p className="text-xs text-[#737373]">{serverCheck}</p> : null}
       </Card>
 
-      {/* Detected tools */}
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         {integrations.map((item) => (
           <Card key={item.id} className="flex flex-col justify-between p-5">
@@ -151,9 +144,7 @@ export function IntegrationsPage(): React.ReactElement {
               <div className="flex items-start justify-between gap-2">
                 <div>
                   <h3 className="text-base font-semibold text-[#171717]">{item.name}</h3>
-                  {item.version ? (
-                    <p className="text-xs text-[#737373]">{item.version}</p>
-                  ) : null}
+                  {item.version ? <p className="text-xs text-[#737373]">{item.version}</p> : null}
                 </div>
                 <Badge
                   tone={
@@ -177,11 +168,6 @@ export function IntegrationsPage(): React.ReactElement {
                   {item.path}
                 </p>
               ) : null}
-              <ul className="mt-3 space-y-1 text-xs text-[#737373]">
-                {item.capabilities.map((cap) => (
-                  <li key={cap}>· {cap}</li>
-                ))}
-              </ul>
             </div>
 
             {item.id === 'opencode' || item.id === 'antigravity' || item.id === 'terminal' ? (

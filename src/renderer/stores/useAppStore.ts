@@ -7,7 +7,6 @@ import type {
   BrowserViewStatus,
   DashboardSummary,
   DualOrientation,
-  Project,
   WorkspaceLayoutMode
 } from '@shared/types'
 
@@ -19,7 +18,6 @@ interface ToastMessage {
 
 interface AppState {
   settings: AppSettings
-  projects: Project[]
   providers: AIProviderRecord[]
   browserStatuses: Record<AIProviderId, BrowserViewStatus>
   dashboard: DashboardSummary | null
@@ -31,7 +29,6 @@ interface AppState {
 
   init: () => Promise<void>
   refreshDashboard: () => Promise<void>
-  refreshProjects: () => Promise<void>
   refreshProviders: () => Promise<void>
   updateSettings: (patch: Partial<AppSettings>) => Promise<void>
   setWorkspaceMode: (mode: WorkspaceLayoutMode) => void
@@ -97,7 +94,6 @@ let toastSeq = 1
 
 export const useAppStore = create<AppState>((set, get) => ({
   settings: { ...APP_DEFAULT_SETTINGS },
-  projects: [],
   providers: [],
   browserStatuses: { ...initialBrowserStatuses },
   dashboard: null,
@@ -109,9 +105,8 @@ export const useAppStore = create<AppState>((set, get) => ({
 
   init: async () => {
     if (get().initialized) return
-    const [settingsRes, projectsRes, providersRes, dashboardRes, statusesRes] = await Promise.all([
+    const [settingsRes, providersRes, dashboardRes, statusesRes] = await Promise.all([
       window.simbiosis.settings.get(),
-      window.simbiosis.projects.list(true),
       window.simbiosis.providers.list(),
       window.simbiosis.dashboard.getSummary(),
       window.simbiosis.browser.getStatuses()
@@ -129,7 +124,6 @@ export const useAppStore = create<AppState>((set, get) => ({
       settings: nextSettings,
       workspaceMode: nextSettings.defaultWorkspaceMode,
       dualOrientation: nextSettings.defaultDualOrientation,
-      projects: projectsRes.ok && projectsRes.data ? projectsRes.data : [],
       providers: providersRes.ok && providersRes.data ? providersRes.data : [],
       dashboard: dashboardRes.ok && dashboardRes.data ? dashboardRes.data : null,
       browserStatuses: nextStatuses,
@@ -141,13 +135,6 @@ export const useAppStore = create<AppState>((set, get) => ({
     const res = await window.simbiosis.dashboard.getSummary()
     if (res.ok && res.data) {
       set({ dashboard: res.data, providers: res.data.providers })
-    }
-  },
-
-  refreshProjects: async () => {
-    const res = await window.simbiosis.projects.list(true)
-    if (res.ok && res.data) {
-      set({ projects: res.data })
     }
   },
 

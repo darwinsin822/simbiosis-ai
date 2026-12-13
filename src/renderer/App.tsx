@@ -1,15 +1,10 @@
 import React, { useEffect } from 'react'
 import { HashRouter, Route, Routes } from 'react-router-dom'
 import { AppShell } from './layouts/AppShell'
-import { ApiStudioPage } from './pages/ApiStudioPage'
-import { ContextLibraryPage } from './pages/ContextLibraryPage'
 import { DashboardPage } from './pages/DashboardPage'
-import { FunnelPage } from './pages/FunnelPage'
+import { GitHubPage } from './pages/GitHubPage'
 import { IntegrationsPage } from './pages/IntegrationsPage'
-import { ProjectsPage } from './pages/ProjectsPage'
-import { PromptStudioPage } from './pages/PromptStudioPage'
 import { SettingsPage } from './pages/SettingsPage'
-import { TasksPage } from './pages/TasksPage'
 import { WorkspacePage } from './pages/WorkspacePage'
 import { useAppStore } from './stores/useAppStore'
 
@@ -38,12 +33,7 @@ export function App(): React.ReactElement {
         <Route element={<AppShell />}>
           <Route path="/" element={<DashboardPage />} />
           <Route path="/workspace" element={<WorkspacePage />} />
-          <Route path="/funnel" element={<FunnelPage />} />
-          <Route path="/api-studio" element={<ApiStudioPage />} />
-          <Route path="/projects" element={<ProjectsPage />} />
-          <Route path="/tasks" element={<TasksPage />} />
-          <Route path="/context" element={<ContextLibraryPage />} />
-          <Route path="/prompts" element={<PromptStudioPage />} />
+          <Route path="/github" element={<GitHubPage />} />
           <Route path="/integrations" element={<IntegrationsPage />} />
           <Route path="/settings" element={<SettingsPage />} />
         </Route>

@@ -5,6 +5,7 @@ import { IPC_CHANNELS } from '@shared/constants/ipc'
 import { closeDatabase, initDatabase } from './database/db'
 import { SimbiosisRepository } from './database/repository'
 import { BrowserManager } from './browser/browserManager'
+import { GitHubService } from './integrations/githubService'
 import { IntegrationManager } from './integrations/integrationManager'
 import { registerIpcHandlers } from './ipc/registerIpc'
 import { createMainWindow } from './window/createMainWindow'
@@ -19,6 +20,7 @@ function bootstrap(): void {
   const db = initDatabase(dbPath)
   const repo = new SimbiosisRepository(db)
   const integrations = new IntegrationManager(repo)
+  const github = new GitHubService(repo)
 
   mainWindow = createMainWindow()
   browserManager = new BrowserManager(mainWindow, repo)
@@ -29,7 +31,7 @@ function bootstrap(): void {
     }
   })
 
-  registerIpcHandlers(repo, browserManager, integrations)
+  registerIpcHandlers(repo, browserManager, integrations, github)
 
   mainWindow.on('closed', () => {
     browserManager?.disposeAll()

@@ -4,7 +4,6 @@ import {
   ArrowRight,
   Columns2,
   ExternalLink,
-  Filter,
   Grid2x2,
   PanelRight,
   RotateCw,
@@ -14,7 +13,7 @@ import {
   X
 } from 'lucide-react'
 import { AI_PROVIDERS, AI_PROVIDER_MAP, WORKSPACE_MODES } from '@shared/constants/providers'
-import type { AIProviderId, Note, Project, Task, WorkspaceLayoutMode } from '@shared/types'
+import type { AIProviderId, GitHubRepo, WorkspaceLayoutMode } from '@shared/types'
 import { Badge, Button, Select } from '@renderer/components/ui/primitives'
 import { useAppStore } from '@renderer/stores/useAppStore'
 import { cn } from '@renderer/utils/cn'
@@ -30,8 +29,6 @@ export function WorkspacePage(): React.ReactElement {
   const dualOrientation = useAppStore((s) => s.dualOrientation)
   const workspaceSlots = useAppStore((s) => s.workspaceSlots)
   const browserStatuses = useAppStore((s) => s.browserStatuses)
-  const projects = useAppStore((s) => s.projects)
-  const activeProjectId = useAppStore((s) => s.settings.activeProjectId)
   const setWorkspaceMode = useAppStore((s) => s.setWorkspaceMode)
   const setDualOrientation = useAppStore((s) => s.setDualOrientation)
   const setSlotProvider = useAppStore((s) => s.setSlotProvider)
@@ -40,26 +37,22 @@ export function WorkspacePage(): React.ReactElement {
   const slotRefs = useRef<Array<HTMLDivElement | null>>([null, null, null, null])
   const containerRef = useRef<HTMLDivElement | null>(null)
   const [closedSlots, setClosedSlots] = useState<Record<number, boolean>>({})
-  const [focusTasks, setFocusTasks] = useState<Task[]>([])
-  const [focusNotes, setFocusNotes] = useState<Note[]>([])
-
-  const activeProject: Project | undefined = projects.find((p) => p.id === activeProjectId)
+  const [focusRepos, setFocusRepos] = useState<GitHubRepo[]>([])
 
   useEffect(() => {
-    if (workspaceMode !== 'focus' || !activeProjectId) return
-    void Promise.all([
-      window.simbiosis.tasks.list(activeProjectId),
-      window.simbiosis.notes.list(activeProjectId)
-    ]).then(([tRes, nRes]) => {
-      if (tRes.ok && tRes.data) setFocusTasks(tRes.data)
-      if (nRes.ok && nRes.data) setFocusNotes(nRes.data)
+    if (workspaceMode !== 'focus') return
+    void window.simbiosis.github.listRepos().then((res) => {
+      if (res.ok && res.data) setFocusRepos(res.data.slice(0, 10))
     })
-  }, [workspaceMode, activeProjectId])
+  }, [workspaceMode])
 
   const slotCount = getSlotCount(workspaceMode)
 
   const syncBounds = useCallback(() => {
-    const slots: Array<{ providerId: AIProviderId; bounds: { x: number; y: number; width: number; height: number } }> = []
+    const slots: Array<{
+      providerId: AIProviderId
+      bounds: { x: number; y: number; width: number; height: number }
+    }> = []
     for (let i = 0; i < slotCount; i++) {
       if (closedSlots[i]) continue
       const el = slotRefs.current[i]
@@ -98,7 +91,6 @@ export function WorkspacePage(): React.ReactElement {
     }
   }, [syncBounds])
 
-  // Hide all native WebContentsViews when leaving AI Workspace
   useEffect(() => {
     return () => {
       void window.simbiosis.browser.hideAll()
@@ -109,10 +101,6 @@ export function WorkspacePage(): React.ReactElement {
     const providerId = workspaceSlots[index]
     setClosedSlots((prev) => ({ ...prev, [index]: true }))
     void window.simbiosis.browser.closeView(providerId)
-  }
-
-  const handleReopenSlot = (index: number) => {
-    setClosedSlots((prev) => ({ ...prev, [index]: false }))
   }
 
   const handleClearSession = async (providerId: AIProviderId) => {
@@ -135,7 +123,6 @@ export function WorkspacePage(): React.ReactElement {
 
   return (
     <div className="flex h-full w-full flex-col overflow-hidden bg-white">
-      {/* Top workspace toolbar */}
       <header className="flex h-12 shrink-0 items-center justify-between gap-3 border-b border-[#E5E7EB] bg-white px-4">
         <div className="flex items-center gap-2">
           <h1 className="text-sm font-semibold text-[#171717]">AI Workspace</h1>
@@ -201,13 +188,11 @@ export function WorkspacePage(): React.ReactElement {
             </div>
           ) : null}
         </div>
-
         <div className="hidden items-center gap-2 text-xs text-[#737373] md:flex">
           <span>WebContentsView · Sesiones aisladas</span>
         </div>
       </header>
 
-      {/* Main area */}
       <div className="flex min-h-0 flex-1 overflow-hidden">
         <div
           ref={containerRef}
@@ -221,7 +206,6 @@ export function WorkspacePage(): React.ReactElement {
 
             return (
               <div key={idx} className="flex min-h-0 min-w-0 flex-col bg-white">
-                {/* Per-panel bar */}
                 <div className="flex h-9 shrink-0 items-center justify-between gap-2 border-b border-[#E5E7EB] bg-[#F7F7F7] px-2.5">
                   <div className="flex min-w-0 items-center gap-2">
                     <Select
@@ -249,36 +233,6 @@ export function WorkspacePage(): React.ReactElement {
                   </div>
 
                   <div className="flex items-center gap-0.5">
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      className="h-6 w-6"
-                      title={`Enviar selección o portapapeles de ${def.name} al Embudo DeepSeek`}
-                      onClick={() => {
-                        void window.simbiosis.funnel
-                          .captureFromProvider({
-                            providerId,
-                            projectId: activeProjectId || null
-                          })
-                          .then((res) => {
-                            if (res.ok && res.data) {
-                              pushToast(
-                                res.data.duplicate
-                                  ? 'Duplicado omitido en el Embudo DeepSeek.'
-                                  : `Capturado desde ${def.name} (${res.data.usedSelection ? 'selección' : 'portapapeles'}) → Embudo DeepSeek`,
-                                res.data.duplicate ? 'neutral' : 'success'
-                              )
-                            } else {
-                              pushToast(
-                                res.error ?? 'Selecciona o copia texto antes de capturar.',
-                                'error'
-                              )
-                            }
-                          })
-                      }}
-                    >
-                      <Filter className="h-3.5 w-3.5" />
-                    </Button>
                     <Button
                       variant="ghost"
                       size="icon"
@@ -341,7 +295,6 @@ export function WorkspacePage(): React.ReactElement {
                   </div>
                 </div>
 
-                {/* Native WebContentsView target rect */}
                 <div
                   ref={(el) => {
                     slotRefs.current[idx] = el
@@ -354,10 +307,14 @@ export function WorkspacePage(): React.ReactElement {
                         Vista de {def.name} cerrada
                       </p>
                       <p className="mt-1 text-xs text-[#737373]">
-                        La sesión persistente se conserva intacta. Puedes volver a abrirla cuando lo necesites.
+                        La sesión persistente se conserva intacta.
                       </p>
                       <div className="mt-4 flex items-center justify-center gap-2">
-                        <Button size="sm" variant="primary" onClick={() => handleReopenSlot(idx)}>
+                        <Button
+                          size="sm"
+                          variant="primary"
+                          onClick={() => setClosedSlots((prev) => ({ ...prev, [idx]: false }))}
+                        >
                           Reabrir vista
                         </Button>
                         <Button
@@ -375,9 +332,6 @@ export function WorkspacePage(): React.ReactElement {
                         No se pudo cargar {def.name}
                       </p>
                       <p className="mt-1 text-xs text-[#737373]">{status.lastError}</p>
-                      <p className="mt-2 text-xs text-[#737373]">
-                        Algunas plataformas restringen navegadores embebidos. Puedes reintentar o abrirla en Chrome/Firefox.
-                      </p>
                       <div className="mt-4 flex items-center justify-center gap-2">
                         <Button
                           size="sm"
@@ -407,77 +361,34 @@ export function WorkspacePage(): React.ReactElement {
           })}
         </div>
 
-        {/* Focus mode side context panel */}
         {workspaceMode === 'focus' ? (
-          <aside className="flex h-full w-80 shrink-0 flex-col border-l border-[#E5E7EB] bg-white">
+          <aside className="flex h-full w-72 shrink-0 flex-col border-l border-[#E5E7EB] bg-white">
             <div className="border-b border-[#E5E7EB] p-4">
               <p className="text-[11px] font-medium uppercase tracking-wide text-[#737373]">
-                Contexto de Focus
+                GitHub reciente
               </p>
-              <h2 className="mt-1 truncate text-sm font-semibold text-[#171717]">
-                {activeProject ? activeProject.name : 'Sin proyecto activo'}
-              </h2>
-              {activeProject?.description ? (
-                <p className="mt-1 text-xs text-[#737373]">{activeProject.description}</p>
+              <h2 className="mt-1 text-sm font-semibold text-[#171717]">Repositorios</h2>
+            </div>
+            <div className="flex-1 space-y-2 overflow-y-auto p-3">
+              {focusRepos.length > 0 ? (
+                focusRepos.map((repo) => (
+                  <button
+                    key={repo.id}
+                    type="button"
+                    onClick={() => void window.simbiosis.shell.openExternal(repo.htmlUrl)}
+                    className="w-full rounded-md border border-[#E5E7EB] bg-[#F7F7F7] px-3 py-2 text-left text-xs transition-colors hover:border-[#171717]"
+                  >
+                    <p className="truncate font-medium text-[#171717]">{repo.name}</p>
+                    <p className="mt-0.5 truncate text-[11px] text-[#737373]">
+                      {repo.language || repo.defaultBranch}
+                    </p>
+                  </button>
+                ))
               ) : (
-                <p className="mt-1 text-xs text-[#737373]">
-                  Selecciona un proyecto activo desde la sección Proyectos para ver sus tareas y notas aquí.
+                <p className="p-2 text-xs text-[#737373]">
+                  Conecta GitHub para ver tus repositorios recientes aquí.
                 </p>
               )}
-            </div>
-            <div className="flex-1 space-y-5 overflow-y-auto p-4">
-              {activeProject?.objectives ? (
-                <div>
-                  <h3 className="text-xs font-semibold text-[#171717]">Objetivos</h3>
-                  <p className="mt-1 whitespace-pre-wrap text-xs text-[#737373]">
-                    {activeProject.objectives}
-                  </p>
-                </div>
-              ) : null}
-
-              <div>
-                <h3 className="text-xs font-semibold text-[#171717]">
-                  Tareas del proyecto ({focusTasks.length})
-                </h3>
-                {focusTasks.length > 0 ? (
-                  <ul className="mt-2 space-y-1.5">
-                    {focusTasks.slice(0, 8).map((t) => (
-                      <li
-                        key={t.id}
-                        className="rounded border border-[#E5E7EB] bg-[#F7F7F7] px-2.5 py-1.5 text-xs text-[#171717]"
-                      >
-                        <p className="font-medium">{t.title}</p>
-                        <p className="text-[11px] text-[#737373]">{t.status}</p>
-                      </li>
-                    ))}
-                  </ul>
-                ) : (
-                  <p className="mt-1 text-xs text-[#737373]">Sin tareas asociadas.</p>
-                )}
-              </div>
-
-              <div>
-                <h3 className="text-xs font-semibold text-[#171717]">
-                  Notas ({focusNotes.length})
-                </h3>
-                {focusNotes.length > 0 ? (
-                  <ul className="mt-2 space-y-1.5">
-                    {focusNotes.slice(0, 6).map((n) => (
-                      <li
-                        key={n.id}
-                        className="rounded border border-[#E5E7EB] bg-white px-2.5 py-1.5 text-xs"
-                      >
-                        <p className="font-medium text-[#171717]">{n.title}</p>
-                        {n.content ? (
-                          <p className="mt-0.5 line-clamp-3 text-[#737373]">{n.content}</p>
-                        ) : null}
-                      </li>
-                    ))}
-                  </ul>
-                ) : (
-                  <p className="mt-1 text-xs text-[#737373]">Sin notas registradas.</p>
-                )}
-              </div>
             </div>
           </aside>
         ) : null}
