@@ -11,16 +11,15 @@ import {
   RefreshCw,
   ShieldCheck,
   Sparkles,
-  Square,
   Trash2
 } from 'lucide-react'
 import type {
   ApiProviderConfig,
-  DshStatus,
   FunnelItem,
   FunnelRun,
   FunnelSource,
-  HarnessModeId
+  HarnessModeId,
+  IntegrationInfo
 } from '@shared/types'
 import {
   Badge,
@@ -81,13 +80,19 @@ const SOURCE_LABELS: Record<FunnelSource, string> = {
 export function FunnelPage(): React.ReactElement {
   const navigate = useNavigate()
   const activeProjectId = useAppStore((s) => s.settings.activeProjectId)
+  const projects = useAppStore((s) => s.projects)
   const pushToast = useAppStore((s) => s.pushToast)
 
   const [items, setItems] = useState<FunnelItem[]>([])
   const [runs, setRuns] = useState<FunnelRun[]>([])
   const [deepseekConfig, setDeepseekConfig] = useState<ApiProviderConfig | null>(null)
-  const [dshStatus, setDshStatus] = useState<DshStatus | null>(null)
-  const [dshBusy, setDshBusy] = useState(false)
+  const [opencodeInfo, setOpencodeInfo] = useState<IntegrationInfo | null>(null)
+  const [opencodeBusy, setOpencodeBusy] = useState(false)
+
+  const activeProject = useMemo(
+    () => projects.find((p) => p.id === activeProjectId) ?? null,
+    [activeProjectId, projects]
+  )
 
   const [manualOpen, setManualOpen] = useState(false)
   const [manualForm, setManualForm] = useState({
@@ -105,11 +110,11 @@ export function FunnelPage(): React.ReactElement {
   const [activeRunId, setActiveRunId] = useState<string | null>(null)
 
   const loadAll = async () => {
-    const [itemsRes, runsRes, cfgRes, dshRes] = await Promise.all([
+    const [itemsRes, runsRes, cfgRes, intRes] = await Promise.all([
       window.simbiosis.funnel.listItems(),
       window.simbiosis.funnel.listRuns(),
       window.simbiosis.api.listConfigs(),
-      window.simbiosis.dsh.getStatus()
+      window.simbiosis.integrations.detectAll()
     ])
     if (itemsRes.ok && itemsRes.data) setItems(itemsRes.data)
     if (runsRes.ok && runsRes.data) {
@@ -123,17 +128,19 @@ export function FunnelPage(): React.ReactElement {
       setDeepseekConfig(ds)
       if (ds?.model) setModel(ds.model)
     }
-    if (dshRes.ok && dshRes.data) {
-      setDshStatus(dshRes.data)
+    if (intRes.ok && intRes.data) {
+      setOpencodeInfo(intRes.data.find((i) => i.id === 'opencode') ?? null)
     }
   }
 
-  const refreshDsh = async () => {
-    const res = await window.simbiosis.dsh.getStatus()
-    if (res.ok && res.data) setDshStatus(res.data)
+  const refreshOpencode = async () => {
+    const res = await window.simbiosis.integrations.detectAll()
+    if (res.ok && res.data) {
+      setOpencodeInfo(res.data.find((i) => i.id === 'opencode') ?? null)
+    }
   }
 
-  const handleCopyPackageForDsh = async () => {
+  const handleCopyPackageForOpenCode = async () => {
     if (selectedItems.length === 0) {
       pushToast('Selecciona al menos una fuente del embudo.', 'error')
       return
@@ -149,33 +156,24 @@ export function FunnelPage(): React.ReactElement {
     })
     if (res.ok && typeof res.data === 'string') {
       await window.simbiosis.clipboard.writeText(res.data)
-      pushToast('Paquete Zeus copiado al portapapeles para pegar en dsh', 'success')
+      pushToast('Paquete Zeus copiado al portapapeles listo para pegar en OpenCode', 'success')
     } else {
       pushToast(res.error ?? 'No se pudo generar el paquete.', 'error')
     }
   }
 
-  const handleStartDsh = async (startMode: 'source' | 'npx') => {
-    setDshBusy(true)
-    const res = await window.simbiosis.dsh.start(startMode)
-    setDshBusy(false)
-    if (res.ok && res.data) {
-      setDshStatus(res.data)
-      pushToast(
-        res.data.lastError
-          ? res.data.lastError
-          : 'DeepSeek Harness (dsh) iniciándose en http://127.0.0.1:3080',
-        res.data.lastError ? 'error' : 'success'
-      )
+  const handleOpenOpenCode = async (copyFirst = false) => {
+    setOpencodeBusy(true)
+    if (copyFirst && selectedItems.length > 0) {
+      await handleCopyPackageForOpenCode()
     }
-  }
-
-  const handleStopDsh = async () => {
-    setDshBusy(true)
-    await window.simbiosis.dsh.stop()
-    await refreshDsh()
-    setDshBusy(false)
-    pushToast('DeepSeek Harness (dsh) detenido')
+    const res = await window.simbiosis.integrations.openOpenCode(activeProject?.rootPath ?? null)
+    setOpencodeBusy(false)
+    if (res.ok && res.data) {
+      pushToast(res.data.message, res.data.ok ? 'success' : 'error')
+    } else {
+      pushToast(res.error ?? 'No se pudo abrir OpenCode.', 'error')
+    }
   }
 
   useEffect(() => {
@@ -486,10 +484,10 @@ export function FunnelPage(): React.ReactElement {
                   variant="secondary"
                   size="sm"
                   disabled={selectedItems.length === 0}
-                  onClick={() => void handleCopyPackageForDsh()}
+                  onClick={() => void handleCopyPackageForOpenCode()}
                 >
                   <Copy className="h-3.5 w-3.5" />
-                  Copiar paquete para dsh
+                  Copiar paquete para OpenCode
                 </Button>
                 <Button
                   variant="primary"
@@ -507,92 +505,64 @@ export function FunnelPage(): React.ReactElement {
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h2 className="text-sm font-semibold text-[#171717]">
-                  DeepSeek Harness oficial (`deepseek-ai/deepseek-harness`)
+                  OpenCode (con tu API de DeepSeek)
                 </h2>
                 <p className="text-xs text-[#737373]">
-                  {dshStatus?.repoPresent
-                    ? `Repositorio clonado detectado en integrations/deepseek-harness`
-                    : 'Repositorio no detectado localmente; puedes iniciarlo vía npx.'}
+                  {opencodeInfo?.details ?? 'Detectando instalación de OpenCode en el sistema…'}
                 </p>
               </div>
               <div className="flex items-center gap-2">
-                <Badge tone={dshStatus?.reachable ? 'success' : dshStatus?.running ? 'warning' : 'outline'}>
-                  {dshStatus?.reachable
-                    ? 'Activo :3080'
-                    : dshStatus?.running
-                      ? 'Iniciando…'
-                      : 'Detenido'}
+                <Badge
+                  tone={
+                    opencodeInfo?.available
+                      ? opencodeInfo.serverReachable
+                        ? 'success'
+                        : 'warning'
+                      : 'outline'
+                  }
+                >
+                  {opencodeInfo?.available
+                    ? opencodeInfo.serverReachable
+                      ? 'Servidor activo'
+                      : 'Instalado'
+                    : 'No detectado'}
                 </Badge>
-                <Button size="icon" variant="ghost" title="Actualizar estado" onClick={() => void refreshDsh()}>
+                <Button
+                  size="icon"
+                  variant="ghost"
+                  title="Actualizar estado de OpenCode"
+                  onClick={() => void refreshOpencode()}
+                >
                   <RefreshCw className="h-3.5 w-3.5" />
                 </Button>
               </div>
             </div>
-            <p className="text-[11px] text-[#737373]">
-              Aviso de seguridad (SAFETY.md): `dsh` es software experimental en vista previa. Al iniciarlo desde SIMBIOSIS AI, tu clave `DEEPSEEK_API_KEY` se inyecta únicamente en memoria del proceso (no se escribe en disco).
-            </p>
-            <div className="flex flex-wrap items-center gap-2">
-              {!dshStatus?.running ? (
-                <>
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    disabled={dshBusy}
-                    onClick={() => void handleStartDsh('npx')}
-                  >
-                    <Play className="h-3.5 w-3.5" />
-                    Iniciar dsh (npx)
-                  </Button>
-                  {dshStatus?.repoPresent ? (
-                    <Button
-                      size="sm"
-                      variant="secondary"
-                      disabled={dshBusy || !dshStatus.hasNodeModules}
-                      title={
-                        dshStatus.hasNodeModules
-                          ? 'Iniciar desde el repositorio clonado'
-                          : 'Ejecuta pnpm install && pnpm run build en integrations/deepseek-harness'
-                      }
-                      onClick={() => void handleStartDsh('source')}
-                    >
-                      Iniciar desde repo local
-                    </Button>
-                  ) : null}
-                </>
-              ) : (
-                <>
-                  <Button
-                    size="sm"
-                    variant="primary"
-                    onClick={() => void window.simbiosis.dsh.openWeb()}
-                  >
-                    <ExternalLink className="h-3.5 w-3.5" />
-                    Abrir dsh Web (:3080)
-                  </Button>
-                  {dshStatus.managedByApp ? (
-                    <Button
-                      size="sm"
-                      variant="danger"
-                      disabled={dshBusy}
-                      onClick={() => void handleStopDsh()}
-                    >
-                      <Square className="h-3.5 w-3.5" />
-                      Detener
-                    </Button>
-                  ) : null}
-                </>
-              )}
-            </div>
-            {dshStatus?.lastError ? (
-              <p className="rounded border border-[#fecaca] bg-[#fef2f2] px-2.5 py-1.5 text-xs text-[#991b1b]">
-                {dshStatus.lastError}
+            {opencodeInfo?.path ? (
+              <p className="truncate rounded bg-[#F7F7F7] px-2.5 py-1 font-mono text-[11px] text-[#171717]">
+                {opencodeInfo.path}
+                {activeProject?.rootPath ? ` · Proyecto: ${activeProject.rootPath}` : ''}
               </p>
             ) : null}
-            {dshStatus && dshStatus.logTail.length > 0 ? (
-              <pre className="max-h-28 overflow-auto rounded border border-[#E5E7EB] bg-[#F7F7F7] p-2 font-mono text-[10px] text-[#737373]">
-                {dshStatus.logTail.slice(-10).join('\n')}
-              </pre>
-            ) : null}
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                size="sm"
+                variant="primary"
+                disabled={opencodeBusy || !opencodeInfo?.available || selectedItems.length === 0}
+                onClick={() => void handleOpenOpenCode(true)}
+              >
+                <Copy className="h-3.5 w-3.5" />
+                Copiar paquete y abrir OpenCode
+              </Button>
+              <Button
+                size="sm"
+                variant="secondary"
+                disabled={opencodeBusy || !opencodeInfo?.available}
+                onClick={() => void handleOpenOpenCode(false)}
+              >
+                <ExternalLink className="h-3.5 w-3.5" />
+                Abrir OpenCode
+              </Button>
+            </div>
           </Card>
 
           <Card className="space-y-3 p-5">

@@ -12,7 +12,6 @@ import type {
   DashboardSummary,
   Decision,
   DocumentRecord,
-  DshStatus,
   FunnelAddResult,
   FunnelItem,
   FunnelItemStatus,
@@ -268,12 +267,6 @@ export interface SimbiosisWindowApi {
       temperature?: number
       projectId?: string | null
     }) => Promise<IpcResult<string>>
-  }
-  dsh: {
-    getStatus: () => Promise<IpcResult<DshStatus>>
-    start: (mode?: 'source' | 'npx') => Promise<IpcResult<DshStatus>>
-    stop: () => Promise<IpcResult<boolean>>
-    openWeb: () => Promise<IpcResult<boolean>>
   }
 }
 

@@ -29,7 +29,6 @@ import type { IpcResult } from '@shared/types'
 import { backupDatabase, getDatabasePath } from '../database/db'
 import type { SimbiosisRepository } from '../database/repository'
 import type { BrowserManager } from '../browser/browserManager'
-import type { DeepSeekHarnessManager } from '../integrations/deepseekHarnessManager'
 import type { IntegrationManager } from '../integrations/integrationManager'
 import { inspectFileForImport, readTextDocumentSafely } from '../services/documentService'
 import {
@@ -52,8 +51,7 @@ function wrap<T>(fn: () => T | Promise<T>): Promise<IpcResult<T>> {
 export function registerIpcHandlers(
   repo: SimbiosisRepository,
   browserManager: BrowserManager,
-  integrations: IntegrationManager,
-  dshManager: DeepSeekHarnessManager
+  integrations: IntegrationManager
 ): void {
   // App & Settings
   ipcMain.handle(IPC_CHANNELS.APP_GET_INFO, () =>
@@ -556,24 +554,6 @@ export function registerIpcHandlers(
         customSystemPrompt: parsed.customSystemPrompt
       })
       return `${payload.systemPrompt}\n\n---\n\n${payload.userPrompt}`
-    })
-  )
-
-  // Cloned official deepseek-ai/deepseek-harness (dsh)
-  ipcMain.handle(IPC_CHANNELS.DSH_GET_STATUS, () => wrap(() => dshManager.getStatus()))
-  ipcMain.handle(IPC_CHANNELS.DSH_START, (_e, mode) =>
-    wrap(() => dshManager.start(z.enum(['source', 'npx']).optional().parse(mode) ?? 'npx'))
-  )
-  ipcMain.handle(IPC_CHANNELS.DSH_STOP, () =>
-    wrap(() => {
-      dshManager.stop()
-      return true
-    })
-  )
-  ipcMain.handle(IPC_CHANNELS.DSH_OPEN_WEB, () =>
-    wrap(async () => {
-      await browserManager.openUrlExternal('http://127.0.0.1:3080')
-      return true
     })
   )
 }

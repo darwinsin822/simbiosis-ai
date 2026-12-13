@@ -98,13 +98,7 @@ export const IPC_CHANNELS = {
   FUNNEL_LIST_RUNS: 'funnel:list-runs',
   FUNNEL_RUN_HARNESS: 'funnel:run-harness',
   FUNNEL_DELETE_RUN: 'funnel:delete-run',
-  FUNNEL_BUILD_PACKAGE: 'funnel:build-package',
-
-  // Cloned official deepseek-ai/deepseek-harness (dsh) bridge
-  DSH_GET_STATUS: 'dsh:get-status',
-  DSH_START: 'dsh:start',
-  DSH_STOP: 'dsh:stop',
-  DSH_OPEN_WEB: 'dsh:open-web'
+  FUNNEL_BUILD_PACKAGE: 'funnel:build-package'
 } as const
 
 export type IpcChannel = (typeof IPC_CHANNELS)[keyof typeof IPC_CHANNELS]

@@ -236,20 +236,6 @@ export interface FunnelAddResult {
   duplicate: boolean
 }
 
-export interface DshStatus {
-  repoPresent: boolean
-  repoPath: string
-  hasNodeModules: boolean
-  pnpmAvailable: boolean
-  running: boolean
-  managedByApp: boolean
-  url: string
-  reachable: boolean
-  pid: number | null
-  lastError: string | null
-  logTail: string[]
-}
-
 export interface IntegrationInfo {
   id: 'opencode' | 'antigravity' | 'git' | 'terminal' | 'mcp'
   name: string

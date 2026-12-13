@@ -22,11 +22,12 @@ test('launches SIMBIOSIS AI with pure white identity and working navigation', as
     const bgColor = await window.evaluate(() => getComputedStyle(document.body).backgroundColor)
     expect(bgColor).toMatch(/^rgb\(/)
 
-    // Verify Embudo DeepSeek (Zeus Harness)
+    // Verify Embudo DeepSeek (Zeus Harness + OpenCode bridge)
     await window.getByRole('link', { name: 'Embudo DeepSeek' }).click()
     await expect(window.getByRole('heading', { name: 'Embudo DeepSeek', exact: true })).toBeVisible()
     await expect(window.getByText('Protocolo Zeus')).toBeVisible()
     await expect(window.getByRole('button', { name: /Ejecutar Arnés DeepSeek/i })).toBeVisible()
+    await expect(window.getByRole('heading', { name: /OpenCode \(con tu API de DeepSeek\)/i })).toBeVisible()
 
     // Verify API Studio
     await window.getByRole('link', { name: 'API Studio' }).click()

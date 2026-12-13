@@ -154,12 +154,6 @@ const simbiosisApi = {
     runHarness: (input: unknown) => invoke(IPC_CHANNELS.FUNNEL_RUN_HARNESS, input),
     deleteRun: (id: string) => invoke<boolean>(IPC_CHANNELS.FUNNEL_DELETE_RUN, id),
     buildPackage: (input: unknown) => invoke<string>(IPC_CHANNELS.FUNNEL_BUILD_PACKAGE, input)
-  },
-  dsh: {
-    getStatus: () => invoke(IPC_CHANNELS.DSH_GET_STATUS),
-    start: (mode: 'source' | 'npx' = 'npx') => invoke(IPC_CHANNELS.DSH_START, mode),
-    stop: () => invoke<boolean>(IPC_CHANNELS.DSH_STOP),
-    openWeb: () => invoke<boolean>(IPC_CHANNELS.DSH_OPEN_WEB)
   }
 }
 
