@@ -74,7 +74,18 @@ export const IPC_CHANNELS = {
   INTEGRATIONS_OPEN_OPENCODE: 'integrations:open-opencode',
   INTEGRATIONS_OPEN_ANTIGRAVITY: 'integrations:open-antigravity',
   INTEGRATIONS_OPEN_TERMINAL: 'integrations:open-terminal',
-  INTEGRATIONS_GIT_STATUS: 'integrations:git-status'
+  INTEGRATIONS_GIT_STATUS: 'integrations:git-status',
+
+  // AI Provider APIs
+  API_CONFIG_LIST: 'api:config-list',
+  API_CONFIG_SAVE: 'api:config-save',
+  API_CONFIG_DELETE_KEY: 'api:config-delete-key',
+  API_TEST_CONNECTION: 'api:test-connection',
+  API_CONVERSATIONS_LIST: 'api:conversations-list',
+  API_CONVERSATIONS_CREATE: 'api:conversations-create',
+  API_CONVERSATIONS_DELETE: 'api:conversations-delete',
+  API_MESSAGES_LIST: 'api:messages-list',
+  API_CHAT_SEND: 'api:chat-send'
 } as const
 
 export type IpcChannel = (typeof IPC_CHANNELS)[keyof typeof IPC_CHANNELS]

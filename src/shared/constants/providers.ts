@@ -148,7 +148,53 @@ export const IMAGE_DOCUMENT_EXTENSIONS = new Set([
   '.png', '.jpg', '.jpeg', '.webp', '.svg', '.gif', '.bmp'
 ])
 
+export const API_PROVIDER_DEFAULTS: Record<
+  AIProviderId,
+  {
+    name: string
+    baseUrl: string
+    defaultModel: string
+    models: string[]
+    keyPlaceholder: string
+    docsUrl: string
+  }
+> = {
+  deepseek: {
+    name: 'DeepSeek',
+    baseUrl: 'https://api.deepseek.com',
+    defaultModel: 'deepseek-chat',
+    models: ['deepseek-chat', 'deepseek-reasoner'],
+    keyPlaceholder: 'sk-...',
+    docsUrl: 'https://platform.deepseek.com/api_keys'
+  },
+  chatgpt: {
+    name: 'OpenAI (ChatGPT)',
+    baseUrl: 'https://api.openai.com/v1',
+    defaultModel: 'gpt-4o-mini',
+    models: ['gpt-4o-mini', 'gpt-4o', 'o3-mini', 'gpt-4.1-mini'],
+    keyPlaceholder: 'sk-proj-...',
+    docsUrl: 'https://platform.openai.com/api-keys'
+  },
+  claude: {
+    name: 'Anthropic (Claude)',
+    baseUrl: 'https://api.anthropic.com',
+    defaultModel: 'claude-sonnet-4-20250514',
+    models: ['claude-sonnet-4-20250514', 'claude-3-5-haiku-20241022', 'claude-3-7-sonnet-20250219'],
+    keyPlaceholder: 'sk-ant-...',
+    docsUrl: 'https://console.anthropic.com/settings/keys'
+  },
+  gemini: {
+    name: 'Google Gemini',
+    baseUrl: 'https://generativelanguage.googleapis.com',
+    defaultModel: 'gemini-2.0-flash',
+    models: ['gemini-2.0-flash', 'gemini-2.5-flash', 'gemini-1.5-pro'],
+    keyPlaceholder: 'AIza...',
+    docsUrl: 'https://aistudio.google.com/apikey'
+  }
+}
+
 export const APP_DEFAULT_SETTINGS = {
+  theme: 'white' as import('./themes').ThemeId,
   defaultWorkspaceMode: 'single' as WorkspaceLayoutMode,
   defaultDualOrientation: 'horizontal' as 'horizontal' | 'vertical',
   preferredExternalBrowser: 'system' as 'system' | 'google-chrome' | 'chromium' | 'firefox',

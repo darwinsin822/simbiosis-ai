@@ -90,7 +90,17 @@ export const updateProviderSchema = z.object({
   preferExternal: z.boolean().optional()
 })
 
+export const themeIdSchema = z.enum([
+  'white',
+  'dark',
+  'dopamine-sunset',
+  'dopamine-mint',
+  'dopamine-berry',
+  'dopamine-citrus'
+])
+
 export const updateSettingsSchema = z.object({
+  theme: themeIdSchema.optional(),
   defaultWorkspaceMode: z.enum(['single', 'dual', 'quad', 'focus']).optional(),
   defaultDualOrientation: z.enum(['horizontal', 'vertical']).optional(),
   preferredExternalBrowser: z.enum(['system', 'google-chrome', 'chromium', 'firefox']).optional(),
@@ -100,6 +110,28 @@ export const updateSettingsSchema = z.object({
   activeProjectId: z.string().max(128).optional(),
   sidebarCollapsed: z.boolean().optional(),
   confirmExternalLinks: z.boolean().optional()
+})
+
+export const saveApiConfigSchema = z.object({
+  providerId: aiProviderIdSchema,
+  apiKey: z.string().max(512).optional(),
+  baseUrl: z.string().trim().url('URL base inválida').max(512),
+  model: z.string().trim().min(1, 'Modelo obligatorio').max(128),
+  systemPrompt: z.string().max(20000).default(''),
+  temperature: z.number().finite().min(0).max(2).default(0.7),
+  enabled: z.boolean().default(true)
+})
+
+export const createApiConversationSchema = z.object({
+  title: z.string().trim().min(1).max(160),
+  projectId: z.string().min(1).nullable().optional()
+})
+
+export const apiChatSendSchema = z.object({
+  conversationId: z.string().min(1),
+  providerIds: z.array(aiProviderIdSchema).min(1).max(4),
+  prompt: z.string().trim().min(1, 'Escribe un mensaje').max(100000),
+  systemOverride: z.string().max(20000).optional()
 })
 
 export const viewBoundsSchema = z.object({

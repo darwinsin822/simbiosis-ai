@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react'
 import { Database, Save } from 'lucide-react'
 import { WORKSPACE_MODES } from '@shared/constants/providers'
-import type { DualOrientation, WorkspaceLayoutMode } from '@shared/types'
+import { APP_THEMES } from '@shared/constants/themes'
+import type { DualOrientation, ThemeId, WorkspaceLayoutMode } from '@shared/types'
 import { Badge, Button, Card, Field, Input, Select } from '@renderer/components/ui/primitives'
 import { useAppStore } from '@renderer/stores/useAppStore'
 
@@ -64,6 +65,53 @@ export function SettingsPage(): React.ReactElement {
       </header>
 
       <form onSubmit={handleSave} className="space-y-6">
+        <Card className="space-y-4 p-5">
+          <div>
+            <h2 className="text-sm font-semibold text-[#171717]">Temas y apariencia</h2>
+            <p className="text-xs text-[#737373]">
+              Elige entre Blanco Puro, Modo Oscuro o temas dopamínicos vibrantes.
+            </p>
+          </div>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {APP_THEMES.map((t) => {
+              const selected = form.theme === t.id
+              return (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => {
+                    const nextTheme = t.id as ThemeId
+                    setForm((prev) => ({ ...prev, theme: nextTheme }))
+                    void updateSettings({ theme: nextTheme })
+                  }}
+                  className={`flex flex-col gap-2 rounded-lg border p-3 text-left transition-colors ${
+                    selected
+                      ? 'border-[#171717] bg-[#F7F7F7]'
+                      : 'border-[#E5E7EB] bg-white hover:bg-[#F7F7F7]'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-sm font-medium text-[#171717]">{t.name}</span>
+                    <span className="flex items-center gap-1">
+                      {t.swatches.map((hex, i) => (
+                        <span
+                          key={i}
+                          className="h-3.5 w-3.5 rounded-full border border-black/15"
+                          style={{ backgroundColor: hex }}
+                        />
+                      ))}
+                    </span>
+                  </div>
+                  <p className="text-xs text-[#737373]">{t.description}</p>
+                  <Badge tone={t.category === 'dopamina' ? 'warning' : 'outline'} className="w-fit">
+                    {t.category === 'dopamina' ? 'Dopamínico' : 'Clásico'}
+                  </Badge>
+                </button>
+              )
+            })}
+          </div>
+        </Card>
+
         <Card className="space-y-4 p-5">
           <h2 className="text-sm font-semibold text-[#171717]">AI Workspace</h2>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
@@ -189,7 +237,7 @@ export function SettingsPage(): React.ReactElement {
           <div>
             <h2 className="text-sm font-semibold text-[#171717]">Base de datos SQLite e información</h2>
             <p className="text-xs text-[#737373]">
-              Identidad visual blanca fija (sin modo oscuro). Los datos se almacenan localmente en Linux.
+              Los datos, temas y claves API (cifradas con el llavero del sistema cuando está disponible) se almacenan localmente en Linux.
             </p>
           </div>
           <Button variant="secondary" size="sm" onClick={() => void handleBackup()}>

@@ -1,3 +1,7 @@
+import type { ThemeId } from '../constants/themes'
+
+export type { ThemeId }
+
 export type AIProviderId = 'chatgpt' | 'claude' | 'gemini' | 'deepseek'
 
 export type WorkspaceLayoutMode = 'single' | 'dual' | 'quad' | 'focus'
@@ -125,6 +129,7 @@ export interface ActivityLog {
 }
 
 export interface AppSettings {
+  theme: ThemeId
   defaultWorkspaceMode: WorkspaceLayoutMode
   defaultDualOrientation: DualOrientation
   preferredExternalBrowser: 'system' | 'google-chrome' | 'chromium' | 'firefox'
@@ -134,6 +139,54 @@ export interface AppSettings {
   activeProjectId: string
   sidebarCollapsed: boolean
   confirmExternalLinks: boolean
+}
+
+export interface ApiProviderConfig {
+  providerId: AIProviderId
+  enabled: boolean
+  hasKey: boolean
+  maskedKey: string
+  encrypted: boolean
+  baseUrl: string
+  model: string
+  systemPrompt: string
+  temperature: number
+  updatedAt: string
+}
+
+export interface ApiConversation {
+  id: string
+  title: string
+  projectId: string | null
+  createdAt: string
+  updatedAt: string
+}
+
+export interface ApiMessage {
+  id: string
+  conversationId: string
+  providerId: AIProviderId | null
+  role: 'user' | 'assistant' | 'system'
+  content: string
+  model: string | null
+  latencyMs: number | null
+  promptTokens: number | null
+  completionTokens: number | null
+  error: string | null
+  createdAt: string
+}
+
+export interface ApiTestResult {
+  ok: boolean
+  providerId: AIProviderId
+  model: string
+  latencyMs: number
+  message: string
+}
+
+export interface ApiChatSendResult {
+  userMessage: ApiMessage
+  replies: ApiMessage[]
 }
 
 export interface IntegrationInfo {

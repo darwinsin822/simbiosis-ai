@@ -119,6 +119,26 @@ const simbiosisApi = {
       invoke<{ ok: boolean; message: string }>(IPC_CHANNELS.INTEGRATIONS_OPEN_TERMINAL, projectPath),
     getGitStatus: (repoPath: string) =>
       invoke(IPC_CHANNELS.INTEGRATIONS_GIT_STATUS, repoPath)
+  },
+  api: {
+    listConfigs: () => invoke(IPC_CHANNELS.API_CONFIG_LIST),
+    saveConfig: (input: unknown) => invoke(IPC_CHANNELS.API_CONFIG_SAVE, input),
+    deleteKey: (providerId: AIProviderId) =>
+      invoke(IPC_CHANNELS.API_CONFIG_DELETE_KEY, providerId),
+    testConnection: (providerId: AIProviderId) =>
+      invoke(IPC_CHANNELS.API_TEST_CONNECTION, providerId),
+    listConversations: () => invoke(IPC_CHANNELS.API_CONVERSATIONS_LIST),
+    createConversation: (input: { title: string; projectId?: string | null }) =>
+      invoke(IPC_CHANNELS.API_CONVERSATIONS_CREATE, input),
+    deleteConversation: (id: string) => invoke<boolean>(IPC_CHANNELS.API_CONVERSATIONS_DELETE, id),
+    listMessages: (conversationId: string) =>
+      invoke(IPC_CHANNELS.API_MESSAGES_LIST, conversationId),
+    sendChat: (input: {
+      conversationId: string
+      providerIds: AIProviderId[]
+      prompt: string
+      systemOverride?: string
+    }) => invoke(IPC_CHANNELS.API_CHAT_SEND, input)
   }
 }
 

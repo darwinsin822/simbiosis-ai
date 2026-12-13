@@ -4,12 +4,15 @@ import { z } from 'zod'
 import { IPC_CHANNELS } from '@shared/constants/ipc'
 import {
   aiProviderIdSchema,
+  apiChatSendSchema,
+  createApiConversationSchema,
   createDecisionSchema,
   createNoteSchema,
   createProjectSchema,
   createPromptSchema,
   createTaskSchema,
   isValidSafeExternalUrl,
+  saveApiConfigSchema,
   updateDocumentSchema,
   updateNoteSchema,
   updateProjectSchema,
@@ -25,6 +28,11 @@ import type { SimbiosisRepository } from '../database/repository'
 import type { BrowserManager } from '../browser/browserManager'
 import type { IntegrationManager } from '../integrations/integrationManager'
 import { inspectFileForImport, readTextDocumentSafely } from '../services/documentService'
+import {
+  buildHistoryForProvider,
+  callAiProviderApi,
+  testAiProviderConnection
+} from '../services/aiApiService'
 
 function wrap<T>(fn: () => T | Promise<T>): Promise<IpcResult<T>> {
   return Promise.resolve()
@@ -324,5 +332,93 @@ export function registerIpcHandlers(
   )
   ipcMain.handle(IPC_CHANNELS.INTEGRATIONS_GIT_STATUS, (_e, repoPath) =>
     wrap(() => integrations.getGitStatus(z.string().min(1).parse(repoPath)))
+  )
+
+  // AI Provider APIs
+  ipcMain.handle(IPC_CHANNELS.API_CONFIG_LIST, () => wrap(() => repo.listApiConfigs()))
+  ipcMain.handle(IPC_CHANNELS.API_CONFIG_SAVE, (_e, raw) =>
+    wrap(() => repo.saveApiConfig(saveApiConfigSchema.parse(raw)))
+  )
+  ipcMain.handle(IPC_CHANNELS.API_CONFIG_DELETE_KEY, (_e, providerId) =>
+    wrap(() => repo.deleteApiKey(aiProviderIdSchema.parse(providerId)))
+  )
+  ipcMain.handle(IPC_CHANNELS.API_TEST_CONNECTION, (_e, providerId) =>
+    wrap(async () => {
+      const id = aiProviderIdSchema.parse(providerId)
+      const { config, apiKey } = repo.getApiConfigWithSecret(id)
+      return testAiProviderConnection({
+        providerId: id,
+        apiKey,
+        baseUrl: config.baseUrl,
+        model: config.model,
+        systemPrompt: config.systemPrompt
+      })
+    })
+  )
+  ipcMain.handle(IPC_CHANNELS.API_CONVERSATIONS_LIST, () =>
+    wrap(() => repo.listApiConversations())
+  )
+  ipcMain.handle(IPC_CHANNELS.API_CONVERSATIONS_CREATE, (_e, raw) =>
+    wrap(() => repo.createApiConversation(createApiConversationSchema.parse(raw)))
+  )
+  ipcMain.handle(IPC_CHANNELS.API_CONVERSATIONS_DELETE, (_e, id) =>
+    wrap(() => repo.deleteApiConversation(z.string().min(1).parse(id)))
+  )
+  ipcMain.handle(IPC_CHANNELS.API_MESSAGES_LIST, (_e, convId) =>
+    wrap(() => repo.listApiMessages(z.string().min(1).parse(convId)))
+  )
+  ipcMain.handle(IPC_CHANNELS.API_CHAT_SEND, (_e, raw) =>
+    wrap(async () => {
+      const parsed = apiChatSendSchema.parse(raw)
+      const priorMessages = repo.listApiMessages(parsed.conversationId)
+      const userMessage = repo.addApiMessage({
+        conversationId: parsed.conversationId,
+        role: 'user',
+        content: parsed.prompt
+      })
+
+      const replies = await Promise.all(
+        parsed.providerIds.map(async (providerId) => {
+          const { config, apiKey } = repo.getApiConfigWithSecret(providerId)
+          const history = [
+            ...buildHistoryForProvider(priorMessages, providerId),
+            { role: 'user' as const, content: parsed.prompt }
+          ]
+          try {
+            const output = await callAiProviderApi({
+              providerId,
+              apiKey,
+              baseUrl: config.baseUrl,
+              model: config.model,
+              systemPrompt: parsed.systemOverride?.trim() || config.systemPrompt,
+              temperature: config.temperature,
+              messages: history
+            })
+            return repo.addApiMessage({
+              conversationId: parsed.conversationId,
+              providerId,
+              role: 'assistant',
+              content: output.content,
+              model: output.model,
+              latencyMs: output.latencyMs,
+              promptTokens: output.promptTokens,
+              completionTokens: output.completionTokens
+            })
+          } catch (err) {
+            const msg = err instanceof Error ? err.message : 'Error al consultar la API.'
+            return repo.addApiMessage({
+              conversationId: parsed.conversationId,
+              providerId,
+              role: 'assistant',
+              content: msg,
+              model: config.model,
+              error: msg
+            })
+          }
+        })
+      )
+
+      return { userMessage, replies }
+    })
   )
 }

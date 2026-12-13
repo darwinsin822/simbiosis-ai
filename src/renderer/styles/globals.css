@@ -2,42 +2,221 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Theme tokens — Blanco Puro (default) */
+:root,
+[data-theme='white'] {
+  --bg-primary: #ffffff;
+  --bg-secondary: #f7f7f7;
+  --bg-hover: #f3f4f6;
+  --border-subtle: #e5e7eb;
+  --border-divider: #d4d4d4;
+  --ink-primary: #171717;
+  --ink-secondary: #737373;
+  --accent: #171717;
+  --accent-2: #525252;
+  --accent-contrast: #ffffff;
+  --brand-bg: #171717;
+  --scroll-thumb: #d4d4d4;
+  --scroll-thumb-hover: #a3a3a3;
+  color-scheme: light;
+}
+
+/* Modo Oscuro */
+[data-theme='dark'] {
+  --bg-primary: #13161c;
+  --bg-secondary: #1b2029;
+  --bg-hover: #242a36;
+  --border-subtle: #2a3140;
+  --border-divider: #3a4356;
+  --ink-primary: #f4f4f5;
+  --ink-secondary: #9ca3af;
+  --accent: #e4e4e7;
+  --accent-2: #60a5fa;
+  --accent-contrast: #0f1115;
+  --brand-bg: #1f2937;
+  --scroll-thumb: #3a4356;
+  --scroll-thumb-hover: #525c73;
+  color-scheme: dark;
+}
+
+/* Dopamina: Sunset Pop */
+[data-theme='dopamine-sunset'] {
+  --bg-primary: #fff8f6;
+  --bg-secondary: #ffece8;
+  --bg-hover: #ffe0d9;
+  --border-subtle: #f9c6bd;
+  --border-divider: #f4a498;
+  --ink-primary: #2a0e2e;
+  --ink-secondary: #7e3a5f;
+  --accent: #ff3b6b;
+  --accent-2: #7b2cbf;
+  --accent-contrast: #ffffff;
+  --brand-bg: #2a0e2e;
+  --scroll-thumb: #f4a498;
+  --scroll-thumb-hover: #ff3b6b;
+  color-scheme: light;
+}
+
+/* Dopamina: Menta Eléctrica */
+[data-theme='dopamine-mint'] {
+  --bg-primary: #081816;
+  --bg-secondary: #0e2623;
+  --bg-hover: #143631;
+  --border-subtle: #1c4a43;
+  --border-divider: #266157;
+  --ink-primary: #ecfff9;
+  --ink-secondary: #76c7b5;
+  --accent: #00e5b0;
+  --accent-2: #b8ff2c;
+  --accent-contrast: #041512;
+  --brand-bg: #0c2c27;
+  --scroll-thumb: #1f5c52;
+  --scroll-thumb-hover: #00e5b0;
+  color-scheme: dark;
+}
+
+/* Dopamina: Berry Neo */
+[data-theme='dopamine-berry'] {
+  --bg-primary: #fdf7ff;
+  --bg-secondary: #f4e6ff;
+  --bg-hover: #ebd4ff;
+  --border-subtle: #dfb9fc;
+  --border-divider: #c992f8;
+  --ink-primary: #240f3b;
+  --ink-secondary: #6d3b9e;
+  --accent: #c026d3;
+  --accent-2: #4f46e5;
+  --accent-contrast: #ffffff;
+  --brand-bg: #240f3b;
+  --scroll-thumb: #c992f8;
+  --scroll-thumb-hover: #c026d3;
+  color-scheme: light;
+}
+
+/* Dopamina: Citrus Turbo */
+[data-theme='dopamine-citrus'] {
+  --bg-primary: #fffdf2;
+  --bg-secondary: #fff3c7;
+  --bg-hover: #ffe99d;
+  --border-subtle: #f7d577;
+  --border-divider: #e8b845;
+  --ink-primary: #271b00;
+  --ink-secondary: #7d5b10;
+  --accent: #ff6b00;
+  --accent-2: #16a34a;
+  --accent-contrast: #ffffff;
+  --brand-bg: #271b00;
+  --scroll-thumb: #e8b845;
+  --scroll-thumb-hover: #ff6b00;
+  color-scheme: light;
+}
+
 @layer base {
   html,
   body,
   #root {
     height: 100%;
     width: 100%;
-    background-color: #ffffff;
-    color: #171717;
+    background-color: var(--bg-primary);
+    color: var(--ink-primary);
     font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
     font-size: 14px;
     line-height: 1.5;
+    transition: background-color 180ms ease, color 180ms ease;
   }
 
   * {
-    border-color: #e5e7eb;
+    border-color: var(--border-subtle);
   }
 
-  /* Subtle, clean scrollbars matching the white identity */
   ::-webkit-scrollbar {
     width: 8px;
     height: 8px;
   }
 
   ::-webkit-scrollbar-track {
-    background: #ffffff;
+    background: var(--bg-primary);
   }
 
   ::-webkit-scrollbar-thumb {
-    background: #d4d4d4;
+    background: var(--scroll-thumb);
     border-radius: 9999px;
-    border: 2px solid #ffffff;
+    border: 2px solid var(--bg-primary);
   }
 
   ::-webkit-scrollbar-thumb:hover {
-    background: #a3a3a3;
+    background: var(--scroll-thumb-hover);
   }
+}
+
+/* Remap existing utility classes seamlessly when non-white theme is active */
+[data-theme]:not([data-theme='white']) .bg-white {
+  background-color: var(--bg-primary) !important;
+}
+
+[data-theme]:not([data-theme='white']) .bg-\[\#F7F7F7\],
+[data-theme]:not([data-theme='white']) .bg-\[\#F7F7F7\]\/50 {
+  background-color: var(--bg-secondary) !important;
+}
+
+[data-theme]:not([data-theme='white']) .hover\:bg-\[\#F7F7F7\]:hover,
+[data-theme]:not([data-theme='white']) .hover\:bg-\[\#F7F7F7\]\/60:hover,
+[data-theme]:not([data-theme='white']) .hover\:bg-\[\#F7F7F7\]\/50:hover {
+  background-color: var(--bg-hover) !important;
+}
+
+[data-theme]:not([data-theme='white']) .border-\[\#E5E7EB\] {
+  border-color: var(--border-subtle) !important;
+}
+
+[data-theme]:not([data-theme='white']) .border-\[\#D4D4D4\],
+[data-theme]:not([data-theme='white']) .divide-\[\#E5E7EB\] > :not([hidden]) ~ :not([hidden]) {
+  border-color: var(--border-divider) !important;
+}
+
+[data-theme]:not([data-theme='white']) .bg-\[\#E5E7EB\] {
+  background-color: var(--border-subtle) !important;
+}
+
+[data-theme]:not([data-theme='white']) .bg-\[\#D4D4D4\] {
+  background-color: var(--border-divider) !important;
+}
+
+[data-theme]:not([data-theme='white']) .text-\[\#171717\] {
+  color: var(--ink-primary) !important;
+}
+
+[data-theme]:not([data-theme='white']) .text-\[\#737373\],
+[data-theme]:not([data-theme='white']) .hover\:text-\[\#171717\]:hover {
+  color: var(--ink-secondary) !important;
+}
+
+[data-theme]:not([data-theme='white']) .hover\:text-\[\#171717\]:hover {
+  color: var(--ink-primary) !important;
+}
+
+[data-theme]:not([data-theme='white']) .bg-\[\#171717\] {
+  background-color: var(--accent) !important;
+  color: var(--accent-contrast) !important;
+}
+
+[data-theme]:not([data-theme='white']) .border-\[\#171717\] {
+  border-color: var(--accent) !important;
+}
+
+[data-theme]:not([data-theme='white']) .text-white {
+  color: var(--accent-contrast) !important;
+}
+
+[data-theme]:not([data-theme='white']) .focus\:border-\[\#171717\]:focus {
+  border-color: var(--accent) !important;
+}
+
+[data-theme]:not([data-theme='white']) input,
+[data-theme]:not([data-theme='white']) textarea,
+[data-theme]:not([data-theme='white']) select {
+  background-color: var(--bg-primary);
+  color: var(--ink-primary);
 }
 
 .tabular-nums {

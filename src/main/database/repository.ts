@@ -1,10 +1,13 @@
 import { randomUUID } from 'crypto'
 import type Database from 'better-sqlite3'
-import { APP_DEFAULT_SETTINGS } from '@shared/constants/providers'
+import { API_PROVIDER_DEFAULTS, APP_DEFAULT_SETTINGS } from '@shared/constants/providers'
 import type {
   ActivityLog,
   AIProviderId,
   AIProviderRecord,
+  ApiConversation,
+  ApiMessage,
+  ApiProviderConfig,
   AppSettings,
   DashboardSummary,
   Decision,
@@ -19,13 +22,17 @@ import type {
   TaskPriority,
   TaskStatus
 } from '@shared/types'
+import { createElectronCipher, maskApiKey, type SecretCipher } from '../services/aiApiService'
 
 function nowIso(): string {
   return new Date().toISOString()
 }
 
 export class SimbiosisRepository {
-  constructor(private readonly db: Database.Database) {}
+  constructor(
+    private readonly db: Database.Database,
+    private readonly cipher: SecretCipher = createElectronCipher()
+  ) {}
 
   // Activity log
   logActivity(entityType: string, entityId: string | null, action: string, summary: string): void {
@@ -763,6 +770,259 @@ export class SimbiosisRepository {
       totalPrompts,
       recentActivity: this.listActivity(12),
       providers: this.listProviders()
+    }
+  }
+
+  // API provider configs (encrypted keys stay strictly in main process)
+  private decryptStoredKey(row: Record<string, unknown>): string {
+    if (!row.api_key_encrypted) return ''
+    try {
+      return this.cipher.decrypt(String(row.api_key_encrypted), Boolean(row.is_encrypted))
+    } catch {
+      return ''
+    }
+  }
+
+  private mapApiConfig(row: Record<string, unknown>): ApiProviderConfig {
+    const rawKey = this.decryptStoredKey(row)
+    return {
+      providerId: String(row.provider_id) as AIProviderId,
+      enabled: Boolean(row.enabled),
+      hasKey: Boolean(rawKey),
+      maskedKey: maskApiKey(rawKey),
+      encrypted: Boolean(row.is_encrypted),
+      baseUrl: String(row.base_url),
+      model: String(row.model),
+      systemPrompt: String(row.system_prompt ?? ''),
+      temperature: Number(row.temperature ?? 0.7),
+      updatedAt: String(row.updated_at)
+    }
+  }
+
+  listApiConfigs(): ApiProviderConfig[] {
+    const rows = this.db
+      .prepare('SELECT * FROM api_configs ORDER BY provider_id ASC')
+      .all() as Array<Record<string, unknown>>
+    const order: Record<string, number> = { deepseek: 0, chatgpt: 1, claude: 2, gemini: 3 }
+    return rows
+      .map((r) => this.mapApiConfig(r))
+      .sort((a, b) => (order[a.providerId] ?? 9) - (order[b.providerId] ?? 9))
+  }
+
+  getApiConfigWithSecret(providerId: AIProviderId): {
+    config: ApiProviderConfig
+    apiKey: string
+  } {
+    const row = this.db
+      .prepare('SELECT * FROM api_configs WHERE provider_id = ?')
+      .get(providerId) as Record<string, unknown> | undefined
+    if (!row) {
+      const def = API_PROVIDER_DEFAULTS[providerId]
+      return {
+        config: {
+          providerId,
+          enabled: true,
+          hasKey: false,
+          maskedKey: '',
+          encrypted: false,
+          baseUrl: def.baseUrl,
+          model: def.defaultModel,
+          systemPrompt: '',
+          temperature: 0.7,
+          updatedAt: nowIso()
+        },
+        apiKey: ''
+      }
+    }
+    return {
+      config: this.mapApiConfig(row),
+      apiKey: this.decryptStoredKey(row)
+    }
+  }
+
+  saveApiConfig(input: {
+    providerId: AIProviderId
+    apiKey?: string
+    baseUrl: string
+    model: string
+    systemPrompt?: string
+    temperature?: number
+    enabled?: boolean
+  }): ApiProviderConfig {
+    const existing = this.db
+      .prepare('SELECT * FROM api_configs WHERE provider_id = ?')
+      .get(input.providerId) as Record<string, unknown> | undefined
+
+    let encodedKey = existing?.api_key_encrypted ? String(existing.api_key_encrypted) : null
+    let isEncrypted = existing?.is_encrypted ? Number(existing.is_encrypted) : 0
+
+    if (input.apiKey !== undefined && input.apiKey.trim() !== '') {
+      const result = this.cipher.encrypt(input.apiKey.trim())
+      encodedKey = result.payload
+      isEncrypted = result.encrypted ? 1 : 0
+    }
+
+    const now = nowIso()
+    this.db
+      .prepare(
+        `INSERT INTO api_configs (provider_id, enabled, api_key_encrypted, is_encrypted, base_url, model, system_prompt, temperature, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT(provider_id) DO UPDATE SET
+           enabled = excluded.enabled,
+           api_key_encrypted = excluded.api_key_encrypted,
+           is_encrypted = excluded.is_encrypted,
+           base_url = excluded.base_url,
+           model = excluded.model,
+           system_prompt = excluded.system_prompt,
+           temperature = excluded.temperature,
+           updated_at = excluded.updated_at`
+      )
+      .run(
+        input.providerId,
+        input.enabled === false ? 0 : 1,
+        encodedKey,
+        isEncrypted,
+        input.baseUrl.trim(),
+        input.model.trim(),
+        input.systemPrompt ?? '',
+        input.temperature ?? 0.7,
+        now
+      )
+
+    this.logActivity(
+      'api',
+      input.providerId,
+      'updated',
+      `Configuración API actualizada: ${API_PROVIDER_DEFAULTS[input.providerId].name}`
+    )
+    return this.getApiConfigWithSecret(input.providerId).config
+  }
+
+  deleteApiKey(providerId: AIProviderId): ApiProviderConfig {
+    this.db
+      .prepare(
+        `UPDATE api_configs SET api_key_encrypted = NULL, is_encrypted = 0, updated_at = ? WHERE provider_id = ?`
+      )
+      .run(nowIso(), providerId)
+    this.logActivity(
+      'api',
+      providerId,
+      'key_removed',
+      `API key eliminada: ${API_PROVIDER_DEFAULTS[providerId].name}`
+    )
+    return this.getApiConfigWithSecret(providerId).config
+  }
+
+  // API Conversations & Messages
+  listApiConversations(): ApiConversation[] {
+    const rows = this.db
+      .prepare('SELECT * FROM api_conversations ORDER BY updated_at DESC')
+      .all() as Array<Record<string, unknown>>
+    return rows.map((r) => ({
+      id: String(r.id),
+      title: String(r.title),
+      projectId: r.project_id ? String(r.project_id) : null,
+      createdAt: String(r.created_at),
+      updatedAt: String(r.updated_at)
+    }))
+  }
+
+  createApiConversation(input: { title: string; projectId?: string | null }): ApiConversation {
+    const id = randomUUID()
+    const now = nowIso()
+    this.db
+      .prepare(
+        `INSERT INTO api_conversations (id, title, project_id, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?)`
+      )
+      .run(id, input.title, input.projectId ?? null, now, now)
+    return {
+      id,
+      title: input.title,
+      projectId: input.projectId ?? null,
+      createdAt: now,
+      updatedAt: now
+    }
+  }
+
+  deleteApiConversation(id: string): boolean {
+    const res = this.db.prepare('DELETE FROM api_conversations WHERE id = ?').run(id)
+    return res.changes > 0
+  }
+
+  private mapApiMessage(row: Record<string, unknown>): ApiMessage {
+    return {
+      id: String(row.id),
+      conversationId: String(row.conversation_id),
+      providerId: row.provider_id ? (String(row.provider_id) as AIProviderId) : null,
+      role: String(row.role) as ApiMessage['role'],
+      content: String(row.content),
+      model: row.model ? String(row.model) : null,
+      latencyMs: row.latency_ms !== null && row.latency_ms !== undefined ? Number(row.latency_ms) : null,
+      promptTokens:
+        row.prompt_tokens !== null && row.prompt_tokens !== undefined ? Number(row.prompt_tokens) : null,
+      completionTokens:
+        row.completion_tokens !== null && row.completion_tokens !== undefined
+          ? Number(row.completion_tokens)
+          : null,
+      error: row.error ? String(row.error) : null,
+      createdAt: String(row.created_at)
+    }
+  }
+
+  listApiMessages(conversationId: string): ApiMessage[] {
+    const rows = this.db
+      .prepare('SELECT * FROM api_messages WHERE conversation_id = ? ORDER BY created_at ASC')
+      .all(conversationId) as Array<Record<string, unknown>>
+    return rows.map((r) => this.mapApiMessage(r))
+  }
+
+  addApiMessage(input: {
+    conversationId: string
+    providerId?: AIProviderId | null
+    role: ApiMessage['role']
+    content: string
+    model?: string | null
+    latencyMs?: number | null
+    promptTokens?: number | null
+    completionTokens?: number | null
+    error?: string | null
+  }): ApiMessage {
+    const id = randomUUID()
+    const now = nowIso()
+    this.db
+      .prepare(
+        `INSERT INTO api_messages (id, conversation_id, provider_id, role, content, model, latency_ms, prompt_tokens, completion_tokens, error, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      )
+      .run(
+        id,
+        input.conversationId,
+        input.providerId ?? null,
+        input.role,
+        input.content,
+        input.model ?? null,
+        input.latencyMs ?? null,
+        input.promptTokens ?? null,
+        input.completionTokens ?? null,
+        input.error ?? null,
+        now
+      )
+    this.db
+      .prepare('UPDATE api_conversations SET updated_at = ? WHERE id = ?')
+      .run(now, input.conversationId)
+    return {
+      id,
+      conversationId: input.conversationId,
+      providerId: input.providerId ?? null,
+      role: input.role,
+      content: input.content,
+      model: input.model ?? null,
+      latencyMs: input.latencyMs ?? null,
+      promptTokens: input.promptTokens ?? null,
+      completionTokens: input.completionTokens ?? null,
+      error: input.error ?? null,
+      createdAt: now
     }
   }
 }

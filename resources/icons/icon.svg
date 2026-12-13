@@ -1,5 +1,45 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
-  <rect width="512" height="512" rx="96" fill="#FFFFFF" stroke="#E5E7EB" stroke-width="16"/>
-  <rect x="64" y="64" width="384" height="384" rx="72" fill="#171717"/>
-  <text x="256" y="330" text-anchor="middle" font-family="Inter, system-ui, sans-serif" font-size="240" font-weight="600" fill="#FFFFFF">S</text>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#111827"/>
+      <stop offset="100%" stop-color="#090D14"/>
+    </linearGradient>
+    <linearGradient id="loopA" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#00E5B0"/>
+      <stop offset="100%" stop-color="#4F46E5"/>
+    </linearGradient>
+    <linearGradient id="loopB" x1="1" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FF4D6D"/>
+      <stop offset="100%" stop-color="#FF9F1C"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="108" fill="url(#bg)"/>
+  <rect x="20" y="20" width="472" height="472" rx="92" fill="none" stroke="rgba(255,255,255,0.12)" stroke-width="4"/>
+
+  <!-- Interlocking symbiotic orbital loops forming an abstract S / infinity -->
+  <path
+    d="M156 184 C156 118, 256 102, 296 154 C326 192, 286 244, 256 256 C226 268, 186 320, 216 358 C256 410, 356 394, 356 328"
+    fill="none"
+    stroke="url(#loopA)"
+    stroke-width="34"
+    stroke-linecap="round"
+  />
+  <path
+    d="M356 184 C356 118, 256 102, 216 154 C186 192, 226 244, 256 256 C286 268, 326 320, 296 358 C256 410, 156 394, 156 328"
+    fill="none"
+    stroke="url(#loopB)"
+    stroke-width="26"
+    stroke-linecap="round"
+    opacity="0.92"
+  />
+
+  <!-- Four peripheral AI platform nodes -->
+  <circle cx="156" cy="184" r="18" fill="#FFFFFF"/>
+  <circle cx="356" cy="184" r="18" fill="#FFFFFF"/>
+  <circle cx="156" cy="328" r="18" fill="#FFFFFF"/>
+  <circle cx="356" cy="328" r="18" fill="#FFFFFF"/>
+
+  <!-- Central convergence core -->
+  <circle cx="256" cy="256" r="24" fill="#FFFFFF"/>
+  <circle cx="256" cy="256" r="10" fill="#111827"/>
 </svg>

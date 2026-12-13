@@ -2,6 +2,11 @@ import type {
   ActivityLog,
   AIProviderId,
   AIProviderRecord,
+  ApiChatSendResult,
+  ApiConversation,
+  ApiMessage,
+  ApiProviderConfig,
+  ApiTestResult,
   AppSettings,
   BrowserViewStatus,
   DashboardSummary,
@@ -185,6 +190,33 @@ export interface SimbiosisWindowApi {
     ) => Promise<IpcResult<{ ok: boolean; message: string }>>
     openTerminal: (projectPath?: string | null) => Promise<IpcResult<{ ok: boolean; message: string }>>
     getGitStatus: (repoPath: string) => Promise<IpcResult<GitRepoStatus>>
+  }
+  api: {
+    listConfigs: () => Promise<IpcResult<ApiProviderConfig[]>>
+    saveConfig: (input: {
+      providerId: AIProviderId
+      apiKey?: string
+      baseUrl: string
+      model: string
+      systemPrompt?: string
+      temperature?: number
+      enabled?: boolean
+    }) => Promise<IpcResult<ApiProviderConfig>>
+    deleteKey: (providerId: AIProviderId) => Promise<IpcResult<ApiProviderConfig>>
+    testConnection: (providerId: AIProviderId) => Promise<IpcResult<ApiTestResult>>
+    listConversations: () => Promise<IpcResult<ApiConversation[]>>
+    createConversation: (input: {
+      title: string
+      projectId?: string | null
+    }) => Promise<IpcResult<ApiConversation>>
+    deleteConversation: (id: string) => Promise<IpcResult<boolean>>
+    listMessages: (conversationId: string) => Promise<IpcResult<ApiMessage[]>>
+    sendChat: (input: {
+      conversationId: string
+      providerIds: AIProviderId[]
+      prompt: string
+      systemOverride?: string
+    }) => Promise<IpcResult<ApiChatSendResult>>
   }
 }
 

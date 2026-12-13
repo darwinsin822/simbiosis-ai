@@ -1,5 +1,5 @@
 import type Database from 'better-sqlite3'
-import { AI_PROVIDERS, APP_DEFAULT_SETTINGS } from '@shared/constants/providers'
+import { AI_PROVIDERS, API_PROVIDER_DEFAULTS, APP_DEFAULT_SETTINGS } from '@shared/constants/providers'
 
 interface Migration {
   version: number
@@ -160,6 +160,67 @@ export const MIGRATIONS: Migration[] = [
       for (const [key, value] of Object.entries(APP_DEFAULT_SETTINGS)) {
         insertSetting.run(key, JSON.stringify(value), now)
       }
+    }
+  },
+  {
+    version: 2,
+    name: 'api_configs_and_conversations',
+    up: (db) => {
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS api_configs (
+          provider_id TEXT PRIMARY KEY CHECK (provider_id IN ('chatgpt', 'claude', 'gemini', 'deepseek')),
+          enabled INTEGER NOT NULL DEFAULT 1,
+          api_key_encrypted TEXT,
+          is_encrypted INTEGER NOT NULL DEFAULT 0,
+          base_url TEXT NOT NULL,
+          model TEXT NOT NULL,
+          system_prompt TEXT NOT NULL DEFAULT '',
+          temperature REAL NOT NULL DEFAULT 0.7,
+          updated_at TEXT NOT NULL,
+          FOREIGN KEY (provider_id) REFERENCES ai_providers(id) ON DELETE CASCADE
+        );
+
+        CREATE TABLE IF NOT EXISTS api_conversations (
+          id TEXT PRIMARY KEY,
+          title TEXT NOT NULL,
+          project_id TEXT,
+          created_at TEXT NOT NULL,
+          updated_at TEXT NOT NULL,
+          FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE SET NULL
+        );
+
+        CREATE TABLE IF NOT EXISTS api_messages (
+          id TEXT PRIMARY KEY,
+          conversation_id TEXT NOT NULL,
+          provider_id TEXT,
+          role TEXT NOT NULL CHECK (role IN ('user', 'assistant', 'system')),
+          content TEXT NOT NULL,
+          model TEXT,
+          latency_ms INTEGER,
+          prompt_tokens INTEGER,
+          completion_tokens INTEGER,
+          error TEXT,
+          created_at TEXT NOT NULL,
+          FOREIGN KEY (conversation_id) REFERENCES api_conversations(id) ON DELETE CASCADE
+        );
+
+        CREATE INDEX IF NOT EXISTS idx_api_messages_conv ON api_messages(conversation_id, created_at);
+      `)
+
+      const now = new Date().toISOString()
+      const insertApiConfig = db.prepare(`
+        INSERT OR IGNORE INTO api_configs (provider_id, enabled, api_key_encrypted, is_encrypted, base_url, model, system_prompt, temperature, updated_at)
+        VALUES (?, 1, NULL, 0, ?, ?, '', 0.7, ?)
+      `)
+      for (const p of AI_PROVIDERS) {
+        const def = API_PROVIDER_DEFAULTS[p.id]
+        insertApiConfig.run(p.id, def.baseUrl, def.defaultModel, now)
+      }
+
+      db.prepare(`
+        INSERT OR IGNORE INTO app_settings (key, value, updated_at)
+        VALUES ('theme', ?, ?)
+      `).run(JSON.stringify('white'), now)
     }
   }
 ]

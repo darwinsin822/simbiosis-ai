@@ -22,6 +22,13 @@ test('launches SIMBIOSIS AI with pure white identity and working navigation', as
     const bgColor = await window.evaluate(() => getComputedStyle(document.body).backgroundColor)
     expect(bgColor).toBe('rgb(255, 255, 255)')
 
+    // Verify API Studio
+    await window.getByRole('link', { name: 'API Studio' }).click()
+    await expect(window.getByRole('heading', { name: 'API Studio', exact: true })).toBeVisible()
+    await window.getByRole('button', { name: /Claves y Modelos/i }).click()
+    await expect(window.getByRole('heading', { name: 'DeepSeek', exact: true })).toBeVisible()
+    await expect(window.getByRole('heading', { name: 'OpenAI (ChatGPT)', exact: true })).toBeVisible()
+
     // Navigate through core sections
     await window.getByRole('link', { name: 'Proyectos' }).click()
     await expect(window.getByRole('heading', { name: 'Proyectos', exact: true })).toBeVisible()
@@ -43,6 +50,14 @@ test('launches SIMBIOSIS AI with pure white identity and working navigation', as
 
     await window.getByRole('link', { name: 'Configuración' }).click()
     await expect(window.getByRole('heading', { name: 'Configuración', exact: true })).toBeVisible()
+
+    // Switch to Dark Mode and a Dopamine theme, verify data-theme updates
+    await window.getByRole('button', { name: /Modo Oscuro/i }).click()
+    await expect(window.locator('html')).toHaveAttribute('data-theme', 'dark')
+    await window.getByRole('button', { name: /Menta Eléctrica/i }).click()
+    await expect(window.locator('html')).toHaveAttribute('data-theme', 'dopamine-mint')
+    await window.getByRole('button', { name: /Blanco Puro/i }).click()
+    await expect(window.locator('html')).toHaveAttribute('data-theme', 'white')
 
     expect(errors).toEqual([])
   } finally {
