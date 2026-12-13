@@ -2,6 +2,7 @@ import React, { useState } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import {
   CheckSquare,
+  Filter,
   FolderKanban,
   KeyRound,
   LayoutDashboard,
@@ -23,6 +24,7 @@ import { useAppStore } from '@renderer/stores/useAppStore'
 const NAV_ITEMS = [
   { to: '/', label: 'Dashboard', icon: LayoutDashboard, end: true },
   { to: '/workspace', label: 'AI Workspace', icon: MonitorSmartphone },
+  { to: '/funnel', label: 'Embudo DeepSeek', icon: Filter },
   { to: '/api-studio', label: 'API Studio', icon: KeyRound },
   { to: '/projects', label: 'Proyectos', icon: FolderKanban },
   { to: '/tasks', label: 'Tareas', icon: CheckSquare },

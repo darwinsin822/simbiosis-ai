@@ -4,6 +4,7 @@ import { AppShell } from './layouts/AppShell'
 import { ApiStudioPage } from './pages/ApiStudioPage'
 import { ContextLibraryPage } from './pages/ContextLibraryPage'
 import { DashboardPage } from './pages/DashboardPage'
+import { FunnelPage } from './pages/FunnelPage'
 import { IntegrationsPage } from './pages/IntegrationsPage'
 import { ProjectsPage } from './pages/ProjectsPage'
 import { PromptStudioPage } from './pages/PromptStudioPage'
@@ -37,6 +38,7 @@ export function App(): React.ReactElement {
         <Route element={<AppShell />}>
           <Route path="/" element={<DashboardPage />} />
           <Route path="/workspace" element={<WorkspacePage />} />
+          <Route path="/funnel" element={<FunnelPage />} />
           <Route path="/api-studio" element={<ApiStudioPage />} />
           <Route path="/projects" element={<ProjectsPage />} />
           <Route path="/tasks" element={<TasksPage />} />

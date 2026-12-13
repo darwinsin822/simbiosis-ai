@@ -85,7 +85,19 @@ export const IPC_CHANNELS = {
   API_CONVERSATIONS_CREATE: 'api:conversations-create',
   API_CONVERSATIONS_DELETE: 'api:conversations-delete',
   API_MESSAGES_LIST: 'api:messages-list',
-  API_CHAT_SEND: 'api:chat-send'
+  API_CHAT_SEND: 'api:chat-send',
+
+  // Result Funnel → DeepSeek Harness
+  FUNNEL_LIST_ITEMS: 'funnel:list-items',
+  FUNNEL_ADD_ITEM: 'funnel:add-item',
+  FUNNEL_CAPTURE_FROM_PROVIDER: 'funnel:capture-from-provider',
+  FUNNEL_CAPTURE_CLIPBOARD: 'funnel:capture-clipboard',
+  FUNNEL_UPDATE_ITEM: 'funnel:update-item',
+  FUNNEL_DELETE_ITEM: 'funnel:delete-item',
+  FUNNEL_CLEAR_ITEMS: 'funnel:clear-items',
+  FUNNEL_LIST_RUNS: 'funnel:list-runs',
+  FUNNEL_RUN_HARNESS: 'funnel:run-harness',
+  FUNNEL_DELETE_RUN: 'funnel:delete-run'
 } as const
 
 export type IpcChannel = (typeof IPC_CHANNELS)[keyof typeof IPC_CHANNELS]

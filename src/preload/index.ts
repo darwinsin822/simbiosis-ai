@@ -139,6 +139,20 @@ const simbiosisApi = {
       prompt: string
       systemOverride?: string
     }) => invoke(IPC_CHANNELS.API_CHAT_SEND, input)
+  },
+  funnel: {
+    listItems: () => invoke(IPC_CHANNELS.FUNNEL_LIST_ITEMS),
+    addItem: (input: unknown) => invoke(IPC_CHANNELS.FUNNEL_ADD_ITEM, input),
+    captureFromProvider: (input: { providerId: AIProviderId; projectId?: string | null }) =>
+      invoke(IPC_CHANNELS.FUNNEL_CAPTURE_FROM_PROVIDER, input),
+    captureClipboard: (projectId?: string | null) =>
+      invoke(IPC_CHANNELS.FUNNEL_CAPTURE_CLIPBOARD, projectId),
+    updateItem: (input: unknown) => invoke(IPC_CHANNELS.FUNNEL_UPDATE_ITEM, input),
+    deleteItem: (id: string) => invoke<boolean>(IPC_CHANNELS.FUNNEL_DELETE_ITEM, id),
+    clearItems: () => invoke<number>(IPC_CHANNELS.FUNNEL_CLEAR_ITEMS),
+    listRuns: () => invoke(IPC_CHANNELS.FUNNEL_LIST_RUNS),
+    runHarness: (input: unknown) => invoke(IPC_CHANNELS.FUNNEL_RUN_HARNESS, input),
+    deleteRun: (id: string) => invoke<boolean>(IPC_CHANNELS.FUNNEL_DELETE_RUN, id)
   }
 }
 

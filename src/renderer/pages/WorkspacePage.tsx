@@ -4,6 +4,7 @@ import {
   ArrowRight,
   Columns2,
   ExternalLink,
+  Filter,
   Grid2x2,
   PanelRight,
   RotateCw,
@@ -248,6 +249,36 @@ export function WorkspacePage(): React.ReactElement {
                   </div>
 
                   <div className="flex items-center gap-0.5">
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="h-6 w-6"
+                      title={`Enviar selección o portapapeles de ${def.name} al Embudo DeepSeek`}
+                      onClick={() => {
+                        void window.simbiosis.funnel
+                          .captureFromProvider({
+                            providerId,
+                            projectId: activeProjectId || null
+                          })
+                          .then((res) => {
+                            if (res.ok && res.data) {
+                              pushToast(
+                                res.data.duplicate
+                                  ? 'Duplicado omitido en el Embudo DeepSeek.'
+                                  : `Capturado desde ${def.name} (${res.data.usedSelection ? 'selección' : 'portapapeles'}) → Embudo DeepSeek`,
+                                res.data.duplicate ? 'neutral' : 'success'
+                              )
+                            } else {
+                              pushToast(
+                                res.error ?? 'Selecciona o copia texto antes de capturar.',
+                                'error'
+                              )
+                            }
+                          })
+                      }}
+                    >
+                      <Filter className="h-3.5 w-3.5" />
+                    </Button>
                     <Button
                       variant="ghost"
                       size="icon"

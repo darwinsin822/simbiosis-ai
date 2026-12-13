@@ -134,6 +134,52 @@ export const apiChatSendSchema = z.object({
   systemOverride: z.string().max(20000).optional()
 })
 
+export const funnelSourceSchema = z.enum([
+  'chatgpt',
+  'claude',
+  'gemini',
+  'deepseek',
+  'manual',
+  'clipboard'
+])
+
+export const funnelItemStatusSchema = z.enum(['en_cola', 'procesado', 'descartado'])
+
+export const harnessModeSchema = z.enum([
+  'sintesis',
+  'arbitraje',
+  'auditoria_zeus',
+  'fusion_codigo',
+  'plan_ejecutable',
+  'personalizado'
+])
+
+export const funnelAddItemSchema = z.object({
+  projectId: z.string().min(1).nullable().optional(),
+  source: funnelSourceSchema.default('manual'),
+  sourceUrl: z.string().max(1024).nullable().optional(),
+  title: z.string().trim().min(1).max(160).optional(),
+  content: z.string().trim().min(1, 'El contenido no puede estar vacío').max(250_000)
+})
+
+export const funnelUpdateItemSchema = z.object({
+  id: z.string().min(1),
+  title: z.string().trim().min(1).max(160).optional(),
+  status: funnelItemStatusSchema.optional(),
+  selected: z.boolean().optional(),
+  projectId: z.string().min(1).nullable().optional()
+})
+
+export const funnelRunHarnessSchema = z.object({
+  itemIds: z.array(z.string().min(1)).min(1, 'Selecciona al menos una fuente del embudo').max(20),
+  mode: harnessModeSchema.default('sintesis'),
+  instruction: z.string().max(20000).default(''),
+  customSystemPrompt: z.string().max(20000).default(''),
+  model: z.string().trim().min(1).max(128).optional(),
+  temperature: z.number().finite().min(0).max(2).default(0.3),
+  projectId: z.string().min(1).nullable().optional()
+})
+
 export const viewBoundsSchema = z.object({
   x: z.number().finite().min(0),
   y: z.number().finite().min(0),

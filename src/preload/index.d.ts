@@ -12,7 +12,13 @@ import type {
   DashboardSummary,
   Decision,
   DocumentRecord,
+  FunnelAddResult,
+  FunnelItem,
+  FunnelItemStatus,
+  FunnelRun,
+  FunnelSource,
   GitRepoStatus,
+  HarnessModeId,
   IntegrationInfo,
   IpcResult,
   Note,
@@ -217,6 +223,41 @@ export interface SimbiosisWindowApi {
       prompt: string
       systemOverride?: string
     }) => Promise<IpcResult<ApiChatSendResult>>
+  }
+  funnel: {
+    listItems: () => Promise<IpcResult<FunnelItem[]>>
+    addItem: (input: {
+      projectId?: string | null
+      source: FunnelSource
+      sourceUrl?: string | null
+      title?: string
+      content: string
+    }) => Promise<IpcResult<FunnelAddResult>>
+    captureFromProvider: (input: {
+      providerId: AIProviderId
+      projectId?: string | null
+    }) => Promise<IpcResult<FunnelAddResult & { usedSelection: boolean }>>
+    captureClipboard: (projectId?: string | null) => Promise<IpcResult<FunnelAddResult>>
+    updateItem: (input: {
+      id: string
+      title?: string
+      status?: FunnelItemStatus
+      selected?: boolean
+      projectId?: string | null
+    }) => Promise<IpcResult<FunnelItem | null>>
+    deleteItem: (id: string) => Promise<IpcResult<boolean>>
+    clearItems: () => Promise<IpcResult<number>>
+    listRuns: () => Promise<IpcResult<FunnelRun[]>>
+    runHarness: (input: {
+      itemIds: string[]
+      mode: HarnessModeId
+      instruction?: string
+      customSystemPrompt?: string
+      model?: string
+      temperature?: number
+      projectId?: string | null
+    }) => Promise<IpcResult<FunnelRun>>
+    deleteRun: (id: string) => Promise<IpcResult<boolean>>
   }
 }
 

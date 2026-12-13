@@ -189,6 +189,53 @@ export interface ApiChatSendResult {
   replies: ApiMessage[]
 }
 
+export type FunnelSource = AIProviderId | 'manual' | 'clipboard'
+
+export type FunnelItemStatus = 'en_cola' | 'procesado' | 'descartado'
+
+export type HarnessModeId =
+  | 'sintesis'
+  | 'arbitraje'
+  | 'auditoria_zeus'
+  | 'fusion_codigo'
+  | 'plan_ejecutable'
+  | 'personalizado'
+
+export interface FunnelItem {
+  id: string
+  projectId: string | null
+  source: FunnelSource
+  sourceUrl: string | null
+  title: string
+  content: string
+  contentSha256: string
+  charCount: number
+  estimatedTokens: number
+  status: FunnelItemStatus
+  selected: boolean
+  createdAt: string
+}
+
+export interface FunnelRun {
+  id: string
+  projectId: string | null
+  mode: HarnessModeId
+  model: string
+  itemIds: string[]
+  instruction: string
+  output: string
+  latencyMs: number | null
+  promptTokens: number | null
+  completionTokens: number | null
+  error: string | null
+  createdAt: string
+}
+
+export interface FunnelAddResult {
+  item: FunnelItem
+  duplicate: boolean
+}
+
 export interface IntegrationInfo {
   id: 'opencode' | 'antigravity' | 'git' | 'terminal' | 'mcp'
   name: string

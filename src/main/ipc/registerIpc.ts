@@ -11,6 +11,9 @@ import {
   createProjectSchema,
   createPromptSchema,
   createTaskSchema,
+  funnelAddItemSchema,
+  funnelRunHarnessSchema,
+  funnelUpdateItemSchema,
   isValidSafeExternalUrl,
   saveApiConfigSchema,
   updateDocumentSchema,
@@ -33,6 +36,7 @@ import {
   callAiProviderApi,
   testAiProviderConnection
 } from '../services/aiApiService'
+import { buildHarnessPayload } from '../services/funnelHarness'
 
 function wrap<T>(fn: () => T | Promise<T>): Promise<IpcResult<T>> {
   return Promise.resolve()
@@ -420,5 +424,119 @@ export function registerIpcHandlers(
 
       return { userMessage, replies }
     })
+  )
+
+  // Result Funnel → DeepSeek Harness
+  ipcMain.handle(IPC_CHANNELS.FUNNEL_LIST_ITEMS, () => wrap(() => repo.listFunnelItems()))
+
+  ipcMain.handle(IPC_CHANNELS.FUNNEL_ADD_ITEM, (_e, raw) =>
+    wrap(() => repo.addFunnelItem(funnelAddItemSchema.parse(raw)))
+  )
+
+  ipcMain.handle(IPC_CHANNELS.FUNNEL_CAPTURE_FROM_PROVIDER, (_e, raw) =>
+    wrap(async () => {
+      const schema = z.object({
+        providerId: aiProviderIdSchema,
+        projectId: z.string().min(1).nullable().optional()
+      })
+      const parsed = schema.parse(raw)
+      const clipText = clipboard.readText()
+      const captured = await browserManager.captureSelectionOrClipboard(parsed.providerId, clipText)
+      if (!captured.content) {
+        throw new Error(
+          'Selecciona el texto en la web o cópialo al portapapeles antes de enviarlo al Embudo.'
+        )
+      }
+      const res = repo.addFunnelItem({
+        projectId: parsed.projectId ?? null,
+        source: parsed.providerId,
+        sourceUrl: captured.sourceUrl,
+        content: captured.content
+      })
+      return { ...res, usedSelection: captured.usedSelection }
+    })
+  )
+
+  ipcMain.handle(IPC_CHANNELS.FUNNEL_CAPTURE_CLIPBOARD, (_e, projectId) =>
+    wrap(() => {
+      const text = clipboard.readText().trim()
+      if (!text) {
+        throw new Error('El portapapeles está vacío.')
+      }
+      return repo.addFunnelItem({
+        projectId: z.string().min(1).nullable().optional().parse(projectId) ?? null,
+        source: 'clipboard',
+        content: text
+      })
+    })
+  )
+
+  ipcMain.handle(IPC_CHANNELS.FUNNEL_UPDATE_ITEM, (_e, raw) =>
+    wrap(() => repo.updateFunnelItem(funnelUpdateItemSchema.parse(raw)))
+  )
+
+  ipcMain.handle(IPC_CHANNELS.FUNNEL_DELETE_ITEM, (_e, id) =>
+    wrap(() => repo.deleteFunnelItem(z.string().min(1).parse(id)))
+  )
+
+  ipcMain.handle(IPC_CHANNELS.FUNNEL_CLEAR_ITEMS, () => wrap(() => repo.clearFunnelItems()))
+
+  ipcMain.handle(IPC_CHANNELS.FUNNEL_LIST_RUNS, () => wrap(() => repo.listFunnelRuns()))
+
+  ipcMain.handle(IPC_CHANNELS.FUNNEL_RUN_HARNESS, (_e, raw) =>
+    wrap(async () => {
+      const parsed = funnelRunHarnessSchema.parse(raw)
+      const items = repo.getFunnelItemsByIds(parsed.itemIds)
+      if (items.length === 0) {
+        throw new Error('No se encontraron las fuentes seleccionadas en el embudo.')
+      }
+
+      const { config, apiKey } = repo.getApiConfigWithSecret('deepseek')
+      const targetModel = parsed.model || config.model || 'deepseek-chat'
+      const payload = buildHarnessPayload({
+        items,
+        mode: parsed.mode,
+        instruction: parsed.instruction,
+        customSystemPrompt: parsed.customSystemPrompt
+      })
+
+      try {
+        const output = await callAiProviderApi({
+          providerId: 'deepseek',
+          apiKey,
+          baseUrl: config.baseUrl,
+          model: targetModel,
+          systemPrompt: payload.systemPrompt,
+          temperature: parsed.temperature,
+          messages: [{ role: 'user', content: payload.userPrompt }]
+        })
+        return repo.createFunnelRun({
+          projectId: parsed.projectId ?? null,
+          mode: parsed.mode,
+          model: output.model,
+          itemIds: items.map((i) => i.id),
+          instruction: parsed.instruction,
+          output: output.content,
+          latencyMs: output.latencyMs,
+          promptTokens: output.promptTokens,
+          completionTokens: output.completionTokens
+        })
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : 'Error al ejecutar el Arnés DeepSeek.'
+        return repo.createFunnelRun({
+          projectId: parsed.projectId ?? null,
+          mode: parsed.mode,
+          model: targetModel,
+          itemIds: items.map((i) => i.id),
+          instruction: parsed.instruction,
+          output: '',
+          error: msg
+        })
+      }
+    })
+  )
+
+  ipcMain.handle(IPC_CHANNELS.FUNNEL_DELETE_RUN, (_e, id) =>
+    wrap(() => repo.deleteFunnelRun(z.string().min(1).parse(id)))
   )
 }

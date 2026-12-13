@@ -222,6 +222,49 @@ export const MIGRATIONS: Migration[] = [
         VALUES ('theme', ?, ?)
       `).run(JSON.stringify('white'), now)
     }
+  },
+  {
+    version: 3,
+    name: 'result_funnel_and_deepseek_harness',
+    up: (db) => {
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS funnel_items (
+          id TEXT PRIMARY KEY,
+          project_id TEXT,
+          source TEXT NOT NULL CHECK (source IN ('chatgpt', 'claude', 'gemini', 'deepseek', 'manual', 'clipboard')),
+          source_url TEXT,
+          title TEXT NOT NULL,
+          content TEXT NOT NULL,
+          content_sha256 TEXT NOT NULL,
+          char_count INTEGER NOT NULL DEFAULT 0,
+          estimated_tokens INTEGER NOT NULL DEFAULT 0,
+          status TEXT NOT NULL DEFAULT 'en_cola' CHECK (status IN ('en_cola', 'procesado', 'descartado')),
+          selected INTEGER NOT NULL DEFAULT 1,
+          created_at TEXT NOT NULL,
+          FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE SET NULL
+        );
+
+        CREATE TABLE IF NOT EXISTS funnel_runs (
+          id TEXT PRIMARY KEY,
+          project_id TEXT,
+          mode TEXT NOT NULL,
+          model TEXT NOT NULL,
+          item_ids_json TEXT NOT NULL,
+          instruction TEXT NOT NULL DEFAULT '',
+          output TEXT NOT NULL DEFAULT '',
+          latency_ms INTEGER,
+          prompt_tokens INTEGER,
+          completion_tokens INTEGER,
+          error TEXT,
+          created_at TEXT NOT NULL,
+          FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE SET NULL
+        );
+
+        CREATE INDEX IF NOT EXISTS idx_funnel_items_hash ON funnel_items(content_sha256);
+        CREATE INDEX IF NOT EXISTS idx_funnel_items_created ON funnel_items(created_at DESC);
+        CREATE INDEX IF NOT EXISTS idx_funnel_runs_created ON funnel_runs(created_at DESC);
+      `)
+    }
   }
 ]
 

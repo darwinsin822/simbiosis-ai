@@ -13,6 +13,12 @@ import type {
   Decision,
   DocumentKind,
   DocumentRecord,
+  FunnelAddResult,
+  FunnelItem,
+  FunnelItemStatus,
+  FunnelRun,
+  FunnelSource,
+  HarnessModeId,
   Note,
   Project,
   ProjectStatus,
@@ -23,6 +29,7 @@ import type {
   TaskStatus
 } from '@shared/types'
 import { createElectronCipher, maskApiKey, type SecretCipher } from '../services/aiApiService'
+import { computeContentHash, estimateTokens } from '../services/funnelHarness'
 
 function nowIso(): string {
   return new Date().toISOString()
@@ -1024,5 +1031,220 @@ export class SimbiosisRepository {
       error: input.error ?? null,
       createdAt: now
     }
+  }
+
+  // Result Funnel items & DeepSeek harness runs
+  private mapFunnelItem(row: Record<string, unknown>): FunnelItem {
+    return {
+      id: String(row.id),
+      projectId: row.project_id ? String(row.project_id) : null,
+      source: String(row.source) as FunnelSource,
+      sourceUrl: row.source_url ? String(row.source_url) : null,
+      title: String(row.title),
+      content: String(row.content),
+      contentSha256: String(row.content_sha256),
+      charCount: Number(row.char_count ?? 0),
+      estimatedTokens: Number(row.estimated_tokens ?? 0),
+      status: String(row.status) as FunnelItemStatus,
+      selected: Boolean(row.selected),
+      createdAt: String(row.created_at)
+    }
+  }
+
+  listFunnelItems(): FunnelItem[] {
+    const rows = this.db
+      .prepare('SELECT * FROM funnel_items ORDER BY created_at DESC')
+      .all() as Array<Record<string, unknown>>
+    return rows.map((r) => this.mapFunnelItem(r))
+  }
+
+  getFunnelItemsByIds(ids: string[]): FunnelItem[] {
+    if (ids.length === 0) return []
+    const placeholders = ids.map(() => '?').join(', ')
+    const rows = this.db
+      .prepare(`SELECT * FROM funnel_items WHERE id IN (${placeholders}) ORDER BY created_at ASC`)
+      .all(...ids) as Array<Record<string, unknown>>
+    return rows.map((r) => this.mapFunnelItem(r))
+  }
+
+  addFunnelItem(input: {
+    projectId?: string | null
+    source: FunnelSource
+    sourceUrl?: string | null
+    title?: string
+    content: string
+  }): FunnelAddResult {
+    const trimmed = input.content.trim()
+    const hash = computeContentHash(trimmed)
+
+    const existing = this.db
+      .prepare("SELECT * FROM funnel_items WHERE content_sha256 = ? AND status != 'descartado' LIMIT 1")
+      .get(hash) as Record<string, unknown> | undefined
+
+    if (existing) {
+      return { item: this.mapFunnelItem(existing), duplicate: true }
+    }
+
+    const id = randomUUID()
+    const now = nowIso()
+    const firstLine = trimmed.split('\n')[0]?.trim().slice(0, 64) || 'Resultado capturado'
+    const title = input.title?.trim() || firstLine
+    const charCount = trimmed.length
+    const estimatedTokens = estimateTokens(trimmed)
+
+    this.db
+      .prepare(
+        `INSERT INTO funnel_items (id, project_id, source, source_url, title, content, content_sha256, char_count, estimated_tokens, status, selected, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'en_cola', 1, ?)`
+      )
+      .run(
+        id,
+        input.projectId ?? null,
+        input.source,
+        input.sourceUrl ?? null,
+        title,
+        trimmed,
+        hash,
+        charCount,
+        estimatedTokens,
+        now
+      )
+
+    this.logActivity('funnel', id, 'captured', `Resultado añadido al embudo (${input.source})`)
+    const row = this.db.prepare('SELECT * FROM funnel_items WHERE id = ?').get(id) as Record<
+      string,
+      unknown
+    >
+    return { item: this.mapFunnelItem(row), duplicate: false }
+  }
+
+  updateFunnelItem(input: {
+    id: string
+    title?: string
+    status?: FunnelItemStatus
+    selected?: boolean
+    projectId?: string | null
+  }): FunnelItem | null {
+    const row = this.db.prepare('SELECT * FROM funnel_items WHERE id = ?').get(input.id) as
+      | Record<string, unknown>
+      | undefined
+    if (!row) return null
+    const existing = this.mapFunnelItem(row)
+    this.db
+      .prepare(
+        `UPDATE funnel_items SET title = ?, status = ?, selected = ?, project_id = ? WHERE id = ?`
+      )
+      .run(
+        input.title ?? existing.title,
+        input.status ?? existing.status,
+        input.selected !== undefined ? (input.selected ? 1 : 0) : existing.selected ? 1 : 0,
+        input.projectId !== undefined ? input.projectId : existing.projectId,
+        input.id
+      )
+    const updated = this.db.prepare('SELECT * FROM funnel_items WHERE id = ?').get(input.id) as Record<
+      string,
+      unknown
+    >
+    return this.mapFunnelItem(updated)
+  }
+
+  deleteFunnelItem(id: string): boolean {
+    return this.db.prepare('DELETE FROM funnel_items WHERE id = ?').run(id).changes > 0
+  }
+
+  clearFunnelItems(): number {
+    return this.db.prepare('DELETE FROM funnel_items').run().changes
+  }
+
+  private mapFunnelRun(row: Record<string, unknown>): FunnelRun {
+    let itemIds: string[] = []
+    try {
+      itemIds = JSON.parse(String(row.item_ids_json ?? '[]'))
+    } catch {
+      itemIds = []
+    }
+    return {
+      id: String(row.id),
+      projectId: row.project_id ? String(row.project_id) : null,
+      mode: String(row.mode) as HarnessModeId,
+      model: String(row.model),
+      itemIds,
+      instruction: String(row.instruction ?? ''),
+      output: String(row.output ?? ''),
+      latencyMs: row.latency_ms !== null && row.latency_ms !== undefined ? Number(row.latency_ms) : null,
+      promptTokens:
+        row.prompt_tokens !== null && row.prompt_tokens !== undefined ? Number(row.prompt_tokens) : null,
+      completionTokens:
+        row.completion_tokens !== null && row.completion_tokens !== undefined
+          ? Number(row.completion_tokens)
+          : null,
+      error: row.error ? String(row.error) : null,
+      createdAt: String(row.created_at)
+    }
+  }
+
+  listFunnelRuns(): FunnelRun[] {
+    const rows = this.db
+      .prepare('SELECT * FROM funnel_runs ORDER BY created_at DESC LIMIT 50')
+      .all() as Array<Record<string, unknown>>
+    return rows.map((r) => this.mapFunnelRun(r))
+  }
+
+  createFunnelRun(input: {
+    projectId?: string | null
+    mode: HarnessModeId
+    model: string
+    itemIds: string[]
+    instruction: string
+    output: string
+    latencyMs?: number | null
+    promptTokens?: number | null
+    completionTokens?: number | null
+    error?: string | null
+  }): FunnelRun {
+    const id = randomUUID()
+    const now = nowIso()
+    this.db
+      .prepare(
+        `INSERT INTO funnel_runs (id, project_id, mode, model, item_ids_json, instruction, output, latency_ms, prompt_tokens, completion_tokens, error, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      )
+      .run(
+        id,
+        input.projectId ?? null,
+        input.mode,
+        input.model,
+        JSON.stringify(input.itemIds),
+        input.instruction,
+        input.output,
+        input.latencyMs ?? null,
+        input.promptTokens ?? null,
+        input.completionTokens ?? null,
+        input.error ?? null,
+        now
+      )
+    if (!input.error && input.itemIds.length > 0) {
+      const placeholders = input.itemIds.map(() => '?').join(', ')
+      this.db
+        .prepare(`UPDATE funnel_items SET status = 'procesado' WHERE id IN (${placeholders})`)
+        .run(...input.itemIds)
+    }
+    this.logActivity(
+      'funnel_run',
+      id,
+      input.error ? 'failed' : 'completed',
+      input.error
+        ? `Arnés DeepSeek falló (${input.mode})`
+        : `Arnés DeepSeek ejecutado (${input.mode})`
+    )
+    const row = this.db.prepare('SELECT * FROM funnel_runs WHERE id = ?').get(id) as Record<
+      string,
+      unknown
+    >
+    return this.mapFunnelRun(row)
+  }
+
+  deleteFunnelRun(id: string): boolean {
+    return this.db.prepare('DELETE FROM funnel_runs WHERE id = ?').run(id).changes > 0
   }
 }
