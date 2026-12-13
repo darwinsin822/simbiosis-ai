@@ -5,12 +5,14 @@ import { IPC_CHANNELS } from '@shared/constants/ipc'
 import { closeDatabase, initDatabase } from './database/db'
 import { SimbiosisRepository } from './database/repository'
 import { BrowserManager } from './browser/browserManager'
+import { DeepSeekHarnessManager } from './integrations/deepseekHarnessManager'
 import { IntegrationManager } from './integrations/integrationManager'
 import { registerIpcHandlers } from './ipc/registerIpc'
 import { createMainWindow } from './window/createMainWindow'
 
 let mainWindow: BrowserWindow | null = null
 let browserManager: BrowserManager | null = null
+let dshManager: DeepSeekHarnessManager | null = null
 
 app.setName('SIMBIOSIS AI')
 
@@ -19,6 +21,8 @@ function bootstrap(): void {
   const db = initDatabase(dbPath)
   const repo = new SimbiosisRepository(db)
   const integrations = new IntegrationManager(repo)
+  const dshRepoPath = join(app.getAppPath(), 'integrations', 'deepseek-harness')
+  dshManager = new DeepSeekHarnessManager(dshRepoPath, repo)
 
   mainWindow = createMainWindow()
   browserManager = new BrowserManager(mainWindow, repo)
@@ -29,7 +33,7 @@ function bootstrap(): void {
     }
   })
 
-  registerIpcHandlers(repo, browserManager, integrations)
+  registerIpcHandlers(repo, browserManager, integrations, dshManager)
 
   mainWindow.on('closed', () => {
     browserManager?.disposeAll()
@@ -73,6 +77,7 @@ app.on('window-all-closed', () => {
 })
 
 app.on('before-quit', () => {
+  dshManager?.dispose()
   browserManager?.disposeAll()
   closeDatabase()
 })

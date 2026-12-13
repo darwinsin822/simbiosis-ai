@@ -29,6 +29,7 @@ import type { IpcResult } from '@shared/types'
 import { backupDatabase, getDatabasePath } from '../database/db'
 import type { SimbiosisRepository } from '../database/repository'
 import type { BrowserManager } from '../browser/browserManager'
+import type { DeepSeekHarnessManager } from '../integrations/deepseekHarnessManager'
 import type { IntegrationManager } from '../integrations/integrationManager'
 import { inspectFileForImport, readTextDocumentSafely } from '../services/documentService'
 import {
@@ -51,7 +52,8 @@ function wrap<T>(fn: () => T | Promise<T>): Promise<IpcResult<T>> {
 export function registerIpcHandlers(
   repo: SimbiosisRepository,
   browserManager: BrowserManager,
-  integrations: IntegrationManager
+  integrations: IntegrationManager,
+  dshManager: DeepSeekHarnessManager
 ): void {
   // App & Settings
   ipcMain.handle(IPC_CHANNELS.APP_GET_INFO, () =>
@@ -538,5 +540,40 @@ export function registerIpcHandlers(
 
   ipcMain.handle(IPC_CHANNELS.FUNNEL_DELETE_RUN, (_e, id) =>
     wrap(() => repo.deleteFunnelRun(z.string().min(1).parse(id)))
+  )
+
+  ipcMain.handle(IPC_CHANNELS.FUNNEL_BUILD_PACKAGE, (_e, raw) =>
+    wrap(() => {
+      const parsed = funnelRunHarnessSchema.parse(raw)
+      const items = repo.getFunnelItemsByIds(parsed.itemIds)
+      if (items.length === 0) {
+        throw new Error('Selecciona al menos una fuente del embudo.')
+      }
+      const payload = buildHarnessPayload({
+        items,
+        mode: parsed.mode,
+        instruction: parsed.instruction,
+        customSystemPrompt: parsed.customSystemPrompt
+      })
+      return `${payload.systemPrompt}\n\n---\n\n${payload.userPrompt}`
+    })
+  )
+
+  // Cloned official deepseek-ai/deepseek-harness (dsh)
+  ipcMain.handle(IPC_CHANNELS.DSH_GET_STATUS, () => wrap(() => dshManager.getStatus()))
+  ipcMain.handle(IPC_CHANNELS.DSH_START, (_e, mode) =>
+    wrap(() => dshManager.start(z.enum(['source', 'npx']).optional().parse(mode) ?? 'npx'))
+  )
+  ipcMain.handle(IPC_CHANNELS.DSH_STOP, () =>
+    wrap(() => {
+      dshManager.stop()
+      return true
+    })
+  )
+  ipcMain.handle(IPC_CHANNELS.DSH_OPEN_WEB, () =>
+    wrap(async () => {
+      await browserManager.openUrlExternal('http://127.0.0.1:3080')
+      return true
+    })
   )
 }

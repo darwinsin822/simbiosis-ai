@@ -3,16 +3,20 @@ import { useNavigate } from 'react-router-dom'
 import {
   ClipboardPaste,
   Copy,
+  ExternalLink,
   Filter,
   KeyRound,
   Play,
   Plus,
+  RefreshCw,
   ShieldCheck,
   Sparkles,
+  Square,
   Trash2
 } from 'lucide-react'
 import type {
   ApiProviderConfig,
+  DshStatus,
   FunnelItem,
   FunnelRun,
   FunnelSource,
@@ -82,6 +86,8 @@ export function FunnelPage(): React.ReactElement {
   const [items, setItems] = useState<FunnelItem[]>([])
   const [runs, setRuns] = useState<FunnelRun[]>([])
   const [deepseekConfig, setDeepseekConfig] = useState<ApiProviderConfig | null>(null)
+  const [dshStatus, setDshStatus] = useState<DshStatus | null>(null)
+  const [dshBusy, setDshBusy] = useState(false)
 
   const [manualOpen, setManualOpen] = useState(false)
   const [manualForm, setManualForm] = useState({
@@ -99,10 +105,11 @@ export function FunnelPage(): React.ReactElement {
   const [activeRunId, setActiveRunId] = useState<string | null>(null)
 
   const loadAll = async () => {
-    const [itemsRes, runsRes, cfgRes] = await Promise.all([
+    const [itemsRes, runsRes, cfgRes, dshRes] = await Promise.all([
       window.simbiosis.funnel.listItems(),
       window.simbiosis.funnel.listRuns(),
-      window.simbiosis.api.listConfigs()
+      window.simbiosis.api.listConfigs(),
+      window.simbiosis.dsh.getStatus()
     ])
     if (itemsRes.ok && itemsRes.data) setItems(itemsRes.data)
     if (runsRes.ok && runsRes.data) {
@@ -116,6 +123,59 @@ export function FunnelPage(): React.ReactElement {
       setDeepseekConfig(ds)
       if (ds?.model) setModel(ds.model)
     }
+    if (dshRes.ok && dshRes.data) {
+      setDshStatus(dshRes.data)
+    }
+  }
+
+  const refreshDsh = async () => {
+    const res = await window.simbiosis.dsh.getStatus()
+    if (res.ok && res.data) setDshStatus(res.data)
+  }
+
+  const handleCopyPackageForDsh = async () => {
+    if (selectedItems.length === 0) {
+      pushToast('Selecciona al menos una fuente del embudo.', 'error')
+      return
+    }
+    const res = await window.simbiosis.funnel.buildPackage({
+      itemIds: selectedItems.map((i) => i.id),
+      mode,
+      instruction,
+      customSystemPrompt,
+      model,
+      temperature,
+      projectId: activeProjectId || null
+    })
+    if (res.ok && typeof res.data === 'string') {
+      await window.simbiosis.clipboard.writeText(res.data)
+      pushToast('Paquete Zeus copiado al portapapeles para pegar en dsh', 'success')
+    } else {
+      pushToast(res.error ?? 'No se pudo generar el paquete.', 'error')
+    }
+  }
+
+  const handleStartDsh = async (startMode: 'source' | 'npx') => {
+    setDshBusy(true)
+    const res = await window.simbiosis.dsh.start(startMode)
+    setDshBusy(false)
+    if (res.ok && res.data) {
+      setDshStatus(res.data)
+      pushToast(
+        res.data.lastError
+          ? res.data.lastError
+          : 'DeepSeek Harness (dsh) iniciándose en http://127.0.0.1:3080',
+        res.data.lastError ? 'error' : 'success'
+      )
+    }
+  }
+
+  const handleStopDsh = async () => {
+    setDshBusy(true)
+    await window.simbiosis.dsh.stop()
+    await refreshDsh()
+    setDshBusy(false)
+    pushToast('DeepSeek Harness (dsh) detenido')
   }
 
   useEffect(() => {
@@ -421,15 +481,118 @@ export function FunnelPage(): React.ReactElement {
                   className="h-7 w-16 rounded border border-[#E5E7EB] px-2 text-xs text-[#171717]"
                 />
               </label>
-              <Button
-                variant="primary"
-                disabled={running || selectedItems.length === 0}
-                onClick={() => void handleRunHarness()}
-              >
-                <Play className="h-4 w-4" />
-                {running ? 'Procesando con DeepSeek…' : 'Ejecutar Arnés DeepSeek'}
-              </Button>
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  disabled={selectedItems.length === 0}
+                  onClick={() => void handleCopyPackageForDsh()}
+                >
+                  <Copy className="h-3.5 w-3.5" />
+                  Copiar paquete para dsh
+                </Button>
+                <Button
+                  variant="primary"
+                  disabled={running || selectedItems.length === 0}
+                  onClick={() => void handleRunHarness()}
+                >
+                  <Play className="h-4 w-4" />
+                  {running ? 'Procesando con DeepSeek…' : 'Ejecutar Arnés DeepSeek'}
+                </Button>
+              </div>
             </div>
+          </Card>
+
+          <Card className="space-y-3 p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 className="text-sm font-semibold text-[#171717]">
+                  DeepSeek Harness oficial (`deepseek-ai/deepseek-harness`)
+                </h2>
+                <p className="text-xs text-[#737373]">
+                  {dshStatus?.repoPresent
+                    ? `Repositorio clonado detectado en integrations/deepseek-harness`
+                    : 'Repositorio no detectado localmente; puedes iniciarlo vía npx.'}
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                <Badge tone={dshStatus?.reachable ? 'success' : dshStatus?.running ? 'warning' : 'outline'}>
+                  {dshStatus?.reachable
+                    ? 'Activo :3080'
+                    : dshStatus?.running
+                      ? 'Iniciando…'
+                      : 'Detenido'}
+                </Badge>
+                <Button size="icon" variant="ghost" title="Actualizar estado" onClick={() => void refreshDsh()}>
+                  <RefreshCw className="h-3.5 w-3.5" />
+                </Button>
+              </div>
+            </div>
+            <p className="text-[11px] text-[#737373]">
+              Aviso de seguridad (SAFETY.md): `dsh` es software experimental en vista previa. Al iniciarlo desde SIMBIOSIS AI, tu clave `DEEPSEEK_API_KEY` se inyecta únicamente en memoria del proceso (no se escribe en disco).
+            </p>
+            <div className="flex flex-wrap items-center gap-2">
+              {!dshStatus?.running ? (
+                <>
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    disabled={dshBusy}
+                    onClick={() => void handleStartDsh('npx')}
+                  >
+                    <Play className="h-3.5 w-3.5" />
+                    Iniciar dsh (npx)
+                  </Button>
+                  {dshStatus?.repoPresent ? (
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      disabled={dshBusy || !dshStatus.hasNodeModules}
+                      title={
+                        dshStatus.hasNodeModules
+                          ? 'Iniciar desde el repositorio clonado'
+                          : 'Ejecuta pnpm install && pnpm run build en integrations/deepseek-harness'
+                      }
+                      onClick={() => void handleStartDsh('source')}
+                    >
+                      Iniciar desde repo local
+                    </Button>
+                  ) : null}
+                </>
+              ) : (
+                <>
+                  <Button
+                    size="sm"
+                    variant="primary"
+                    onClick={() => void window.simbiosis.dsh.openWeb()}
+                  >
+                    <ExternalLink className="h-3.5 w-3.5" />
+                    Abrir dsh Web (:3080)
+                  </Button>
+                  {dshStatus.managedByApp ? (
+                    <Button
+                      size="sm"
+                      variant="danger"
+                      disabled={dshBusy}
+                      onClick={() => void handleStopDsh()}
+                    >
+                      <Square className="h-3.5 w-3.5" />
+                      Detener
+                    </Button>
+                  ) : null}
+                </>
+              )}
+            </div>
+            {dshStatus?.lastError ? (
+              <p className="rounded border border-[#fecaca] bg-[#fef2f2] px-2.5 py-1.5 text-xs text-[#991b1b]">
+                {dshStatus.lastError}
+              </p>
+            ) : null}
+            {dshStatus && dshStatus.logTail.length > 0 ? (
+              <pre className="max-h-28 overflow-auto rounded border border-[#E5E7EB] bg-[#F7F7F7] p-2 font-mono text-[10px] text-[#737373]">
+                {dshStatus.logTail.slice(-10).join('\n')}
+              </pre>
+            ) : null}
           </Card>
 
           <Card className="space-y-3 p-5">
