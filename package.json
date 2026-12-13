@@ -1,0 +1,96 @@
+{
+  "name": "simbiosis-ai",
+  "version": "1.0.0",
+  "description": "Plataforma de escritorio multi-IA para Linux Mint Cinnamon",
+  "main": "./out/main/index.js",
+  "author": "SIMBIOSIS AI",
+  "homepage": "https://simbiosis-ai.local",
+  "license": "MIT",
+  "scripts": {
+    "dev": "electron-vite dev",
+    "build": "electron-vite build",
+    "preview": "electron-vite preview",
+    "typecheck:node": "tsc --noEmit -p tsconfig.node.json",
+    "typecheck:web": "tsc --noEmit -p tsconfig.web.json",
+    "typecheck": "npm run typecheck:node && npm run typecheck:web",
+    "test": "ELECTRON_RUN_AS_NODE=1 ./node_modules/.bin/electron ./node_modules/vitest/vitest.mjs run",
+    "test:watch": "vitest",
+    "test:e2e": "playwright test",
+    "postinstall": "electron-builder install-app-deps || true",
+    "pack:dir": "npm run build && electron-builder --linux dir",
+    "pack:deb": "npm run build && electron-builder --linux deb",
+    "pack:appimage": "npm run build && electron-builder --linux AppImage",
+    "pack:linux": "npm run build && electron-builder --linux deb AppImage"
+  },
+  "dependencies": {
+    "better-sqlite3": "^11.10.0",
+    "clsx": "^2.1.1",
+    "lucide-react": "^0.475.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "react-router-dom": "^6.29.0",
+    "tailwind-merge": "^2.6.0",
+    "zod": "^3.24.2",
+    "zustand": "^5.0.3"
+  },
+  "devDependencies": {
+    "@electron-toolkit/utils": "^3.0.0",
+    "@playwright/test": "^1.50.1",
+    "@types/better-sqlite3": "^7.6.12",
+    "@types/node": "^22.13.4",
+    "@types/react": "^18.3.18",
+    "@types/react-dom": "^18.3.5",
+    "@vitejs/plugin-react": "^4.3.4",
+    "autoprefixer": "^10.4.20",
+    "electron": "^35.1.2",
+    "electron-builder": "^25.1.8",
+    "electron-vite": "^3.0.0",
+    "postcss": "^8.5.3",
+    "tailwindcss": "^3.4.17",
+    "typescript": "^5.7.3",
+    "vite": "^6.1.0",
+    "vitest": "^3.0.5"
+  },
+  "build": {
+    "appId": "com.simbiosis.ai",
+    "productName": "SIMBIOSIS AI",
+    "copyright": "Copyright © 2026 SIMBIOSIS AI",
+    "directories": {
+      "buildResources": "resources",
+      "output": "dist"
+    },
+    "files": [
+      "out/**/*",
+      "database/**/*",
+      "resources/**/*"
+    ],
+    "asarUnpack": [
+      "**/*.node",
+      "node_modules/better-sqlite3/**/*"
+    ],
+    "linux": {
+      "target": [
+        "deb",
+        "AppImage"
+      ],
+      "category": "Development",
+      "icon": "resources/icons/icon.png",
+      "maintainer": "SIMBIOSIS AI <simbiosis@local>",
+      "synopsis": "Plataforma de escritorio multi-IA para Linux",
+      "description": "Centro de trabajo inteligente para centralizar ChatGPT, Claude, Google Gemini, DeepSeek y herramientas de desarrollo locales."
+    },
+    "deb": {
+      "depends": [
+        "libgtk-3-0",
+        "libnotify4",
+        "libnss3",
+        "libxss1",
+        "libxtst6",
+        "xdg-utils",
+        "libatspi2.0-0",
+        "libuuid1",
+        "libsecret-1-0"
+      ]
+    }
+  }
+}
