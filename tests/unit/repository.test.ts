@@ -53,6 +53,21 @@ describe('Minimalist SQLite repository, migrations & credential security', () =>
     repo.deleteGitHubToken()
     expect(repo.getGitHubToken()).toBe('')
     expect(repo.getGitHubTokenMeta().hasToken).toBe(false)
+    const summary = repo.getDashboardSummary()
+    expect(summary.totalInteractions).toBe(0)
+
+    repo.recordProviderUsage('chatgpt', 'open', 0)
+    repo.recordProviderUsage('deepseek', 'broadcast', 150)
+    repo.recordProviderUsage('deepseek', 'judge', 280)
+    repo.recordProviderUsage('claude', 'broadcast', 120)
+
+    const after = repo.getDashboardSummary()
+    expect(after.totalInteractions).toBe(4)
+    expect(after.totalOpens).toBe(1)
+    expect(after.totalBroadcasts).toBe(3)
+    expect(after.totalEstimatedTokens).toBe(550)
+    expect(after.providerUsage[0].providerId).toBe('deepseek')
+    expect(after.providerUsage[0].estimatedTokens).toBe(430)
   })
 
   it('strips secure_secrets from SQLite backups (Splinter #6)', async () => {

@@ -20,6 +20,8 @@ test('minimalist SIMBIOSIS AI navigation, themes, and GitHub integration', async
 
     await window.waitForLoadState('domcontentloaded')
     await expect(window.getByText('Bienvenido a SIMBIOSIS AI')).toBeVisible()
+    await expect(window.getByRole('heading', { name: 'Uso y consumo de IAs' })).toBeVisible()
+    await expect(window.getByRole('img', { name: 'Gráfico de pastel de uso de IAs' })).toBeVisible()
 
     // Confirm removed modules are no longer in navigation
     await expect(window.getByRole('link', { name: 'Embudo DeepSeek' })).toHaveCount(0)

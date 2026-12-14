@@ -104,9 +104,26 @@ export interface GitRepoStatus {
   error?: string
 }
 
+export interface ProviderUsageStat {
+  providerId: AIProviderId
+  name: string
+  shortLabel: string
+  opens: number
+  broadcasts: number
+  judgeRuns: number
+  totalInteractions: number
+  estimatedTokens: number
+  lastUsedAt: string | null
+}
+
 export interface DashboardSummary {
   recentActivity: ActivityLog[]
   providers: AIProviderRecord[]
+  providerUsage: ProviderUsageStat[]
+  totalInteractions: number
+  totalEstimatedTokens: number
+  totalOpens: number
+  totalBroadcasts: number
 }
 
 export interface ViewBounds {

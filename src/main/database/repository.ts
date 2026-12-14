@@ -1,13 +1,14 @@
 import { randomUUID } from 'crypto'
 import { safeStorage } from 'electron'
 import type Database from 'better-sqlite3'
-import { APP_DEFAULT_SETTINGS } from '@shared/constants/providers'
+import { AI_PROVIDER_MAP, APP_DEFAULT_SETTINGS } from '@shared/constants/providers'
 import type {
   ActivityLog,
   AIProviderId,
   AIProviderRecord,
   AppSettings,
-  DashboardSummary
+  DashboardSummary,
+  ProviderUsageStat
 } from '@shared/types'
 
 export interface SecretCipher {
@@ -230,11 +231,89 @@ export class SimbiosisRepository {
     this.logActivity('github', null, 'token_removed', 'Token de GitHub eliminado')
   }
 
+  // Provider usage metrics (real events, zero fake data)
+  recordProviderUsage(
+    providerId: AIProviderId,
+    eventType: 'open' | 'broadcast' | 'judge',
+    estimatedTokens = 0
+  ): void {
+    const safeTokens = Math.max(0, Math.round(estimatedTokens))
+    this.db
+      .prepare(
+        `INSERT INTO provider_usage_events (id, provider_id, event_type, estimated_tokens, created_at)
+         VALUES (?, ?, ?, ?, ?)`
+      )
+      .run(randomUUID(), providerId, eventType, safeTokens, nowIso())
+  }
+
+  getProviderUsageStats(): ProviderUsageStat[] {
+    const providers = this.listProviders()
+    const rows = this.db
+      .prepare(
+        `SELECT
+           provider_id,
+           SUM(CASE WHEN event_type = 'open' THEN 1 ELSE 0 END) AS opens,
+           SUM(CASE WHEN event_type = 'broadcast' THEN 1 ELSE 0 END) AS broadcasts,
+           SUM(CASE WHEN event_type = 'judge' THEN 1 ELSE 0 END) AS judge_runs,
+           COUNT(*) AS total_interactions,
+           SUM(estimated_tokens) AS estimated_tokens,
+           MAX(created_at) AS last_used_at
+         FROM provider_usage_events
+         GROUP BY provider_id`
+      )
+      .all() as Array<{
+      provider_id: string
+      opens: number
+      broadcasts: number
+      judge_runs: number
+      total_interactions: number
+      estimated_tokens: number
+      last_used_at: string | null
+    }>
+
+    const byId = new Map(rows.map((r) => [r.provider_id, r]))
+    return providers
+      .map((p) => {
+        const stat = byId.get(p.id)
+        const def = AI_PROVIDER_MAP[p.id]
+        return {
+          providerId: p.id,
+          name: p.name,
+          shortLabel: def?.shortLabel ?? p.id.slice(0, 3).toUpperCase(),
+          opens: Number(stat?.opens ?? 0),
+          broadcasts: Number(stat?.broadcasts ?? 0),
+          judgeRuns: Number(stat?.judge_runs ?? 0),
+          totalInteractions: Number(stat?.total_interactions ?? 0),
+          estimatedTokens: Number(stat?.estimated_tokens ?? 0),
+          lastUsedAt: stat?.last_used_at ?? p.lastOpenedAt ?? null
+        }
+      })
+      .sort(
+        (a, b) =>
+          b.totalInteractions - a.totalInteractions ||
+          b.estimatedTokens - a.estimatedTokens
+      )
+  }
+
   // Dashboard summary
   getDashboardSummary(): DashboardSummary {
+    const providerUsage = this.getProviderUsageStats()
+    const totalInteractions = providerUsage.reduce((acc, s) => acc + s.totalInteractions, 0)
+    const totalEstimatedTokens = providerUsage.reduce((acc, s) => acc + s.estimatedTokens, 0)
+    const totalOpens = providerUsage.reduce((acc, s) => acc + s.opens, 0)
+    const totalBroadcasts = providerUsage.reduce(
+      (acc, s) => acc + s.broadcasts + s.judgeRuns,
+      0
+    )
+
     return {
       recentActivity: this.listActivity(10),
-      providers: this.listProviders()
+      providers: this.listProviders(),
+      providerUsage,
+      totalInteractions,
+      totalEstimatedTokens,
+      totalOpens,
+      totalBroadcasts
     }
   }
 }

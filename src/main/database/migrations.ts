@@ -146,6 +146,24 @@ export const MIGRATIONS: Migration[] = [
         db.pragma('foreign_keys = ON')
       }
     }
+  },
+  {
+    version: 6,
+    name: 'provider_usage_metrics',
+    up: (db) => {
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS provider_usage_events (
+          id TEXT PRIMARY KEY,
+          provider_id TEXT NOT NULL,
+          event_type TEXT NOT NULL CHECK (event_type IN ('open', 'broadcast', 'judge')),
+          estimated_tokens INTEGER NOT NULL DEFAULT 0 CHECK (estimated_tokens >= 0),
+          created_at TEXT NOT NULL,
+          FOREIGN KEY (provider_id) REFERENCES ai_providers(id) ON DELETE CASCADE
+        );
+        CREATE INDEX IF NOT EXISTS idx_usage_provider ON provider_usage_events(provider_id);
+        CREATE INDEX IF NOT EXISTS idx_usage_created ON provider_usage_events(created_at DESC);
+      `)
+    }
   }
 ]
 

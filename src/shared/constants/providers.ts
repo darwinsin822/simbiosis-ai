@@ -165,6 +165,20 @@ export const AI_PROVIDERS: readonly ProviderDefinition[] = [
   }
 ] as const
 
+export const AI_PROVIDER_COLORS: Record<AIProviderId, string> = {
+  chatgpt: '#10A37F',
+  claude: '#D97757',
+  gemini: '#3B82F6',
+  deepseek: '#6366F1',
+  qwen: '#8B5CF6',
+  kimi: '#EC4899',
+  perplexity: '#14B8A6',
+  grok: '#71717A',
+  mistral: '#F97316',
+  copilot: '#0EA5E9',
+  huggingchat: '#EAB308'
+}
+
 export const AI_PROVIDER_MAP: Record<AIProviderId, ProviderDefinition> = Object.fromEntries(
   AI_PROVIDERS.map((p) => [p.id, p])
 ) as Record<AIProviderId, ProviderDefinition>

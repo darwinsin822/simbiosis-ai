@@ -214,6 +214,7 @@ export class BrowserManager {
 
     this.emitStatus(providerId, { isMounted: true, isLoading: true, lastError: null })
     this.repo.updateProvider({ id: providerId, lastOpenedAt: new Date().toISOString() })
+    this.repo.recordProviderUsage(providerId, 'open', 0)
     this.repo.logActivity('provider', providerId, 'opened', `Plataforma abierta: ${def.name}`)
 
     void wc.loadURL(def.url)
@@ -306,6 +307,9 @@ export class BrowserManager {
     // Always copy once to clipboard so user can manually paste if a site blocks insertion
     clipboard.writeText(prompt)
 
+    const estimatedPromptTokens = Math.max(1, Math.ceil(prompt.length / 4))
+    const isJudgePrompt = prompt.includes('<respuesta id="R1"')
+
     for (const providerId of providerIds) {
       const view = this.views.get(providerId)
       const def = AI_PROVIDER_MAP[providerId]
@@ -318,6 +322,12 @@ export class BrowserManager {
         })
         continue
       }
+
+      this.repo.recordProviderUsage(
+        providerId,
+        isJudgePrompt ? 'judge' : 'broadcast',
+        estimatedPromptTokens
+      )
 
       try {
         const wc = view.webContents
@@ -511,6 +521,7 @@ export class BrowserManager {
     await this.openUrlExternal(def.url)
     this.emitStatus(providerId, { compatibilityState: 'external' })
     this.repo.updateProvider({ id: providerId, lastOpenedAt: new Date().toISOString() })
+    this.repo.recordProviderUsage(providerId, 'open', 0)
     this.repo.logActivity('provider', providerId, 'opened_external', `Abierto en navegador externo: ${def.name}`)
   }
 
