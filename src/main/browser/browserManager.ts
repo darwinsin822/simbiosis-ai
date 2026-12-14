@@ -6,6 +6,7 @@ import type {
   AIProviderId,
   BroadcastResultItem,
   BrowserViewStatus,
+  CapturedResponseItem,
   ViewBounds,
   WorkspaceBoundsPayload
 } from '@shared/types'
@@ -334,8 +335,31 @@ export class BrowserManager {
         if (focused) {
           await wc.insertText(prompt)
           if (pressEnter) {
-            wc.sendInputEvent({ type: 'keyDown', keyCode: 'Return' })
-            wc.sendInputEvent({ type: 'keyUp', keyCode: 'Return' })
+            // Try clicking a visible Send button first; fallback to Return key
+            const clickedSend = await wc.executeJavaScript(
+              `(() => {
+                const selectors = [
+                  'button[data-testid="send-button"]',
+                  'button[data-testid*="send" i]',
+                  'button[aria-label*="Send" i]',
+                  'button[aria-label*="Enviar" i]',
+                  'button[type="submit"]:not([disabled])'
+                ];
+                for (const sel of selectors) {
+                  const btn = document.querySelector(sel);
+                  if (btn && !btn.disabled && btn.offsetParent !== null) {
+                    btn.click();
+                    return true;
+                  }
+                }
+                return false;
+              })()`,
+              true
+            )
+            if (!clickedSend) {
+              wc.sendInputEvent({ type: 'keyDown', keyCode: 'Return' })
+              wc.sendInputEvent({ type: 'keyUp', keyCode: 'Return' })
+            }
           }
           results.push({
             providerId,
@@ -364,6 +388,65 @@ export class BrowserManager {
     }
 
     return results
+  }
+
+  async captureLatestResponses(providerIds: AIProviderId[]): Promise<CapturedResponseItem[]> {
+    const captured: CapturedResponseItem[] = []
+    for (const providerId of providerIds) {
+      const def = AI_PROVIDER_MAP[providerId]
+      const view = this.views.get(providerId)
+      if (!view || view.webContents.isDestroyed()) {
+        captured.push({ providerId, name: def.name, content: '', usedSelection: false })
+        continue
+      }
+
+      try {
+        // Security: reads ONLY visible user selection or last rendered assistant text block;
+        // never reads cookies, storage, hidden inputs or password fields.
+        const extracted = (await view.webContents.executeJavaScript(
+          `(() => {
+            const sel = window.getSelection ? String(window.getSelection().toString() || '').trim() : '';
+            if (sel.length > 0) {
+              return { content: sel.slice(0, 12000), usedSelection: true };
+            }
+            const selectors = [
+              '[data-message-author-role="assistant"]',
+              'div.font-claude-response',
+              'div.font-claude-message',
+              'message-content',
+              '.ds-markdown',
+              '.markdown',
+              'article',
+              '[role="article"]'
+            ];
+            let best = '';
+            for (const s of selectors) {
+              const nodes = document.querySelectorAll(s);
+              if (nodes.length > 0) {
+                const last = nodes[nodes.length - 1];
+                const txt = String(last.innerText || last.textContent || '').trim();
+                if (txt.length > 20) {
+                  best = txt;
+                  break;
+                }
+              }
+            }
+            return { content: best.slice(0, 12000), usedSelection: false };
+          })()`,
+          true
+        )) as { content?: string; usedSelection?: boolean }
+
+        captured.push({
+          providerId,
+          name: def.name,
+          content: typeof extracted?.content === 'string' ? extracted.content : '',
+          usedSelection: Boolean(extracted?.usedSelection)
+        })
+      } catch {
+        captured.push({ providerId, name: def.name, content: '', usedSelection: false })
+      }
+    }
+    return captured
   }
 
   closeView(providerId: AIProviderId): void {

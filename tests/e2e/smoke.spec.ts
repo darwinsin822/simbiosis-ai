@@ -37,10 +37,12 @@ test('minimalist SIMBIOSIS AI navigation, themes, and GitHub integration', async
     await window.getByRole('link', { name: 'Integraciones' }).click()
     await expect(window.getByRole('heading', { name: 'Integraciones', exact: true })).toBeVisible()
 
-    // Verify AI Workspace ChatHub features (Triple & Broadcast)
+    // Verify AI Workspace ChatHub features (Triple, Auto-Broadcast & Judge)
     await window.getByRole('link', { name: 'AI Workspace' }).click()
     await expect(window.getByRole('button', { name: 'Triple', exact: true })).toBeVisible()
     await expect(window.getByRole('button', { name: 'Broadcast' })).toBeVisible()
+    await expect(window.getByRole('button', { name: 'Juez' })).toBeVisible()
+    await expect(window.getByRole('button', { name: 'Enviar a todas' })).toBeVisible()
 
     // Verify Settings, themes, and expanded models (Qwen, Kimi)
     await window.getByRole('link', { name: 'Configuración' }).click()

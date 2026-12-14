@@ -5,6 +5,7 @@ import { IPC_CHANNELS } from '@shared/constants/ipc'
 import {
   aiProviderIdSchema,
   broadcastPromptSchema,
+  captureResponsesSchema,
   githubCloneRepoSchema,
   githubLoginSchema,
   githubSaveTokenSchema,
@@ -153,6 +154,10 @@ export function registerIpcHandlers(
   handle(IPC_CHANNELS.BROWSER_BROADCAST_PROMPT, (_e, raw) => {
     const parsed = broadcastPromptSchema.parse(raw)
     return browserManager.broadcastPrompt(parsed.providerIds, parsed.prompt, parsed.pressEnter)
+  })
+  handle(IPC_CHANNELS.BROWSER_CAPTURE_RESPONSES, (_e, raw) => {
+    const parsed = captureResponsesSchema.parse(raw)
+    return browserManager.captureLatestResponses(parsed.providerIds)
   })
   handle(IPC_CHANNELS.BROWSER_CLOSE_VIEW, (_e, id) => {
     browserManager.closeView(aiProviderIdSchema.parse(id))

@@ -53,6 +53,8 @@ const simbiosisApi = {
       prompt: string
       pressEnter?: boolean
     }) => invoke(IPC_CHANNELS.BROWSER_BROADCAST_PROMPT, input),
+    captureResponses: (providerIds: AIProviderId[]) =>
+      invoke(IPC_CHANNELS.BROWSER_CAPTURE_RESPONSES, { providerIds }),
     closeView: (id: AIProviderId) => invoke<boolean>(IPC_CHANNELS.BROWSER_CLOSE_VIEW, id),
     openExternal: (id: AIProviderId) => invoke<boolean>(IPC_CHANNELS.BROWSER_OPEN_EXTERNAL, id),
     clearSession: (id: AIProviderId) => invoke<boolean>(IPC_CHANNELS.BROWSER_CLEAR_SESSION, id),

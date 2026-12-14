@@ -78,9 +78,13 @@ export const setZoomSchema = z.object({
 })
 
 export const broadcastPromptSchema = z.object({
-  providerIds: z.array(aiProviderIdSchema).min(1).max(4),
+  providerIds: z.array(aiProviderIdSchema).min(1).max(11),
   prompt: z.string().trim().min(1, 'Escribe un prompt').max(100_000),
-  pressEnter: z.boolean().default(false)
+  pressEnter: z.boolean().default(true)
+})
+
+export const captureResponsesSchema = z.object({
+  providerIds: z.array(aiProviderIdSchema).min(1).max(11)
 })
 
 export const githubSaveTokenSchema = z.object({

@@ -5,6 +5,7 @@ import type {
   AppSettings,
   BroadcastResultItem,
   BrowserViewStatus,
+  CapturedResponseItem,
   DashboardSummary,
   GitHubIssueOrPr,
   GitHubRepo,
@@ -69,6 +70,7 @@ export interface SimbiosisWindowApi {
       prompt: string
       pressEnter?: boolean
     }) => Promise<IpcResult<BroadcastResultItem[]>>
+    captureResponses: (providerIds: AIProviderId[]) => Promise<IpcResult<CapturedResponseItem[]>>
     closeView: (id: AIProviderId) => Promise<IpcResult<boolean>>
     openExternal: (id: AIProviderId) => Promise<IpcResult<boolean>>
     clearSession: (id: AIProviderId) => Promise<IpcResult<boolean>>

@@ -51,6 +51,15 @@ export interface BroadcastResultItem {
   message: string
 }
 
+export interface CapturedResponseItem {
+  providerId: AIProviderId
+  name: string
+  content: string
+  usedSelection: boolean
+}
+
+export type JudgeMode = 'single_judge' | 'consensus_all'
+
 export interface ActivityLog {
   id: string
   entityType: string

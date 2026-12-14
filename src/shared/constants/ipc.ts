@@ -27,6 +27,7 @@ export const IPC_CHANNELS = {
   BROWSER_CLEAR_SESSION: 'browser:clear-session',
   BROWSER_SET_ZOOM: 'browser:set-zoom',
   BROWSER_BROADCAST_PROMPT: 'browser:broadcast-prompt',
+  BROWSER_CAPTURE_RESPONSES: 'browser:capture-responses',
   BROWSER_GET_STATUSES: 'browser:get-statuses',
   BROWSER_STATUS_EVENT: 'browser:status-event',
 
