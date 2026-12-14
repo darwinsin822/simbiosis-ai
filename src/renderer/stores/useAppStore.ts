@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import { APP_DEFAULT_SETTINGS } from '@shared/constants/providers'
+import { AI_PROVIDERS, APP_DEFAULT_SETTINGS } from '@shared/constants/providers'
 import type {
   AIProviderId,
   AIProviderRecord,
@@ -39,56 +39,24 @@ interface AppState {
   dismissToast: (id: number) => void
 }
 
-const initialBrowserStatuses: Record<AIProviderId, BrowserViewStatus> = {
-  chatgpt: {
-    providerId: 'chatgpt',
-    isMounted: false,
-    isVisible: false,
-    isLoading: false,
-    currentUrl: 'https://chatgpt.com',
-    title: 'ChatGPT',
-    canGoBack: false,
-    canGoForward: false,
-    lastError: null,
-    compatibilityState: 'idle'
-  },
-  claude: {
-    providerId: 'claude',
-    isMounted: false,
-    isVisible: false,
-    isLoading: false,
-    currentUrl: 'https://claude.ai',
-    title: 'Claude',
-    canGoBack: false,
-    canGoForward: false,
-    lastError: null,
-    compatibilityState: 'idle'
-  },
-  gemini: {
-    providerId: 'gemini',
-    isMounted: false,
-    isVisible: false,
-    isLoading: false,
-    currentUrl: 'https://gemini.google.com',
-    title: 'Google Gemini',
-    canGoBack: false,
-    canGoForward: false,
-    lastError: null,
-    compatibilityState: 'idle'
-  },
-  deepseek: {
-    providerId: 'deepseek',
-    isMounted: false,
-    isVisible: false,
-    isLoading: false,
-    currentUrl: 'https://chat.deepseek.com',
-    title: 'DeepSeek',
-    canGoBack: false,
-    canGoForward: false,
-    lastError: null,
-    compatibilityState: 'idle'
-  }
-}
+const initialBrowserStatuses: Record<AIProviderId, BrowserViewStatus> = Object.fromEntries(
+  AI_PROVIDERS.map((p) => [
+    p.id,
+    {
+      providerId: p.id,
+      isMounted: false,
+      isVisible: false,
+      isLoading: false,
+      currentUrl: p.url,
+      title: p.name,
+      canGoBack: false,
+      canGoForward: false,
+      zoomFactor: 1,
+      lastError: null,
+      compatibilityState: 'idle' as const
+    }
+  ])
+) as Record<AIProviderId, BrowserViewStatus>
 
 let toastSeq = 1
 

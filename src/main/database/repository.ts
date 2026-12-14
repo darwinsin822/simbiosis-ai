@@ -16,25 +16,36 @@ export interface SecretCipher {
 }
 
 function createElectronCipher(): SecretCipher {
+  const assertKeyringReady = () => {
+    if (!safeStorage?.isEncryptionAvailable()) {
+      throw new Error(
+        'El cifrado del sistema operativo (keyring) no está disponible. Usa `gh auth login` en tu terminal o activa gnome-keyring/kwallet para guardar tokens de forma segura.'
+      )
+    }
+    if (typeof safeStorage.getSelectedStorageBackend === 'function') {
+      const backend = safeStorage.getSelectedStorageBackend()
+      if (backend === 'basic_text') {
+        throw new Error(
+          'El backend `basic_text` no es seguro (clave fija). Usa `gh auth login` o habilita gnome-keyring/kwallet en Linux.'
+        )
+      }
+    }
+  }
+
   return {
     encrypt: (plain: string) => {
-      try {
-        if (safeStorage?.isEncryptionAvailable()) {
-          return {
-            payload: safeStorage.encryptString(plain).toString('base64'),
-            encrypted: true
-          }
-        }
-      } catch {
-        // Fallback if OS keyring unavailable
+      assertKeyringReady()
+      return {
+        payload: safeStorage.encryptString(plain).toString('base64'),
+        encrypted: true
       }
-      return { payload: Buffer.from(plain, 'utf-8').toString('base64'), encrypted: false }
     },
     decrypt: (payload: string, encrypted: boolean) => {
-      if (encrypted) {
-        return safeStorage.decryptString(Buffer.from(payload, 'base64'))
+      if (!encrypted) {
+        throw new Error('Se rechazó un secreto almacenado sin cifrar.')
       }
-      return Buffer.from(payload, 'base64').toString('utf-8')
+      assertKeyringReady()
+      return safeStorage.decryptString(Buffer.from(payload, 'base64'))
     }
   }
 }

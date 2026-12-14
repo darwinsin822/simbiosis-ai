@@ -2,9 +2,20 @@ import type { ThemeId } from '../constants/themes'
 
 export type { ThemeId }
 
-export type AIProviderId = 'chatgpt' | 'claude' | 'gemini' | 'deepseek'
+export type AIProviderId =
+  | 'chatgpt'
+  | 'claude'
+  | 'gemini'
+  | 'deepseek'
+  | 'qwen'
+  | 'kimi'
+  | 'perplexity'
+  | 'grok'
+  | 'mistral'
+  | 'copilot'
+  | 'huggingchat'
 
-export type WorkspaceLayoutMode = 'single' | 'dual' | 'quad' | 'focus'
+export type WorkspaceLayoutMode = 'single' | 'dual' | 'triple' | 'quad' | 'focus'
 
 export type DualOrientation = 'horizontal' | 'vertical'
 
@@ -28,8 +39,16 @@ export interface BrowserViewStatus {
   title: string
   canGoBack: boolean
   canGoForward: boolean
+  zoomFactor: number
   lastError: string | null
   compatibilityState: 'idle' | 'ok' | 'warning' | 'error' | 'external'
+}
+
+export interface BroadcastResultItem {
+  providerId: AIProviderId
+  ok: boolean
+  method: 'inserted' | 'clipboard_fallback' | 'not_mounted'
+  message: string
 }
 
 export interface ActivityLog {

@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ArrowRight, ExternalLink, Github, MonitorSmartphone, Plug } from 'lucide-react'
 import { AI_PROVIDER_MAP } from '@shared/constants/providers'
-import type { GitHubStatus, IntegrationInfo } from '@shared/types'
+import type { AIProviderId, GitHubStatus, IntegrationInfo } from '@shared/types'
 import { Badge, Button, Card } from '@renderer/components/ui/primitives'
 import { useAppStore } from '@renderer/stores/useAppStore'
 import { formatDateTime } from '@renderer/utils/cn'
@@ -27,7 +27,7 @@ export function DashboardPage(): React.ReactElement {
     })
   }, [refreshDashboard])
 
-  const openProvider = (providerId: 'chatgpt' | 'claude' | 'gemini' | 'deepseek') => {
+  const openProvider = (providerId: AIProviderId) => {
     setSlotProvider(0, providerId)
     setWorkspaceMode('single')
     navigate('/workspace')
@@ -60,7 +60,7 @@ export function DashboardPage(): React.ReactElement {
           <span className="text-xs text-[#737373]">Sesiones persistentes aisladas</span>
         </div>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {(dashboard?.providers ?? []).map((provider) => {
+          {(dashboard?.providers ?? []).filter((p) => p.enabled).map((provider) => {
             const def = AI_PROVIDER_MAP[provider.id]
             return (
               <Card key={provider.id} className="flex flex-col justify-between p-4">

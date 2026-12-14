@@ -1,8 +1,8 @@
 import React, { useEffect, useState } from 'react'
 import { Database, Save } from 'lucide-react'
-import { WORKSPACE_MODES } from '@shared/constants/providers'
+import { AI_PROVIDER_MAP, DEFAULT_PROVIDER_IDS, WORKSPACE_MODES } from '@shared/constants/providers'
 import { APP_THEMES } from '@shared/constants/themes'
-import type { DualOrientation, ThemeId, WorkspaceLayoutMode } from '@shared/types'
+import type { AIProviderId, DualOrientation, ThemeId, WorkspaceLayoutMode } from '@shared/types'
 import { Badge, Button, Card, Field, Input, Select } from '@renderer/components/ui/primitives'
 import { useAppStore } from '@renderer/stores/useAppStore'
 
@@ -47,11 +47,16 @@ export function SettingsPage(): React.ReactElement {
     }
   }
 
-  const toggleProvider = async (id: 'chatgpt' | 'claude' | 'gemini' | 'deepseek', enabled: boolean) => {
+  const toggleProvider = async (id: AIProviderId, enabled: boolean) => {
     const res = await window.simbiosis.providers.update({ id, enabled })
     if (res.ok) {
       await refreshProviders()
-      pushToast('Preferencia de plataforma actualizada', 'success')
+      pushToast(
+        enabled
+          ? `${AI_PROVIDER_MAP[id].name} habilitado en AI Workspace`
+          : `${AI_PROVIDER_MAP[id].name} deshabilitado`,
+        'success'
+      )
     }
   }
 
@@ -204,32 +209,74 @@ export function SettingsPage(): React.ReactElement {
         </div>
       </form>
 
-      <Card className="space-y-3 p-5">
-        <h2 className="text-sm font-semibold text-[#171717]">Plataformas registradas</h2>
+      <Card className="space-y-4 p-5">
+        <div>
+          <h2 className="text-sm font-semibold text-[#171717]">Modelos web principales (por defecto)</h2>
+          <p className="text-xs text-[#737373]">
+            Los cuatro proveedores activos por defecto en AI Workspace.
+          </p>
+        </div>
         <ul className="divide-y divide-[#E5E7EB]">
-          {providers.map((p) => (
-            <li key={p.id} className="flex items-center justify-between gap-3 py-2.5">
-              <div>
-                <p className="text-sm font-medium text-[#171717]">{p.name}</p>
-                <p className="text-xs text-[#737373]">
-                  {p.url} · Partición {p.partition}
-                </p>
-              </div>
-              <div className="flex items-center gap-3">
-                <Badge tone={p.enabled ? 'success' : 'outline'}>
-                  {p.enabled ? 'Habilitada' : 'Deshabilitada'}
-                </Badge>
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  onClick={() => void toggleProvider(p.id, !p.enabled)}
-                >
-                  {p.enabled ? 'Deshabilitar' : 'Habilitar'}
-                </Button>
-              </div>
-            </li>
-          ))}
+          {providers
+            .filter((p) => DEFAULT_PROVIDER_IDS.includes(p.id))
+            .map((p) => (
+              <li key={p.id} className="flex items-center justify-between gap-3 py-2.5">
+                <div>
+                  <p className="text-sm font-medium text-[#171717]">{p.name}</p>
+                  <p className="text-xs text-[#737373]">
+                    {p.url} · Partición {p.partition}
+                  </p>
+                </div>
+                <div className="flex items-center gap-3">
+                  <Badge tone={p.enabled ? 'success' : 'outline'}>
+                    {p.enabled ? 'Activo' : 'Inactivo'}
+                  </Badge>
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => void toggleProvider(p.id, !p.enabled)}
+                  >
+                    {p.enabled ? 'Deshabilitar' : 'Habilitar'}
+                  </Button>
+                </div>
+              </li>
+            ))}
         </ul>
+
+        <div className="border-t border-[#E5E7EB] pt-4">
+          <h3 className="text-sm font-semibold text-[#171717]">
+            Más modelos web opcionales (Qwen, Kimi, Perplexity, Grok…)
+          </h3>
+          <p className="text-xs text-[#737373]">
+            Activa solo los que utilices para mantener bajo consumo de RAM y sesiones aisladas por partición.
+          </p>
+          <ul className="mt-2 divide-y divide-[#E5E7EB]">
+            {providers
+              .filter((p) => !DEFAULT_PROVIDER_IDS.includes(p.id))
+              .map((p) => (
+                <li key={p.id} className="flex items-center justify-between gap-3 py-2.5">
+                  <div>
+                    <p className="text-sm font-medium text-[#171717]">{p.name}</p>
+                    <p className="text-xs text-[#737373]">
+                      {p.url} · {AI_PROVIDER_MAP[p.id].description}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-3">
+                    <Badge tone={p.enabled ? 'success' : 'outline'}>
+                      {p.enabled ? 'Habilitado' : 'Opcional'}
+                    </Badge>
+                    <Button
+                      size="sm"
+                      variant={p.enabled ? 'secondary' : 'primary'}
+                      onClick={() => void toggleProvider(p.id, !p.enabled)}
+                    >
+                      {p.enabled ? 'Deshabilitar' : 'Habilitar'}
+                    </Button>
+                  </div>
+                </li>
+              ))}
+          </ul>
+        </div>
       </Card>
 
       <Card className="space-y-3 p-5">

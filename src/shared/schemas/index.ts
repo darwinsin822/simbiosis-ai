@@ -1,9 +1,10 @@
 import { z } from 'zod'
 import { AI_PROVIDERS } from '../constants/providers'
+import type { AIProviderId } from '../types'
 
-const providerIds = AI_PROVIDERS.map((p) => p.id) as [string, ...string[]]
+const providerIds = AI_PROVIDERS.map((p) => p.id) as [AIProviderId, ...AIProviderId[]]
 
-export const aiProviderIdSchema = z.enum(providerIds as ['chatgpt', 'claude', 'gemini', 'deepseek'])
+export const aiProviderIdSchema = z.enum(providerIds)
 
 export const themeIdSchema = z.enum([
   'white',
@@ -14,20 +15,39 @@ export const themeIdSchema = z.enum([
   'dopamine-citrus'
 ])
 
+export const workspaceModeSchema = z.enum(['single', 'dual', 'triple', 'quad', 'focus'])
+
 export const updateProviderSchema = z.object({
   id: aiProviderIdSchema,
   enabled: z.boolean().optional(),
   preferExternal: z.boolean().optional()
 })
 
+const ALLOWED_TOOL_BASENAMES = new Set(['opencode', 'agy', 'antigravity'])
+
+function isAllowedToolPath(value: string): boolean {
+  if (!value.trim()) return true
+  if (!value.startsWith('/')) return false
+  const base = value.split('/').pop()?.toLowerCase() ?? ''
+  return ALLOWED_TOOL_BASENAMES.has(base)
+}
+
 export const updateSettingsSchema = z.object({
   theme: themeIdSchema.optional(),
-  defaultWorkspaceMode: z.enum(['single', 'dual', 'quad', 'focus']).optional(),
+  defaultWorkspaceMode: workspaceModeSchema.optional(),
   defaultDualOrientation: z.enum(['horizontal', 'vertical']).optional(),
   preferredExternalBrowser: z.enum(['system', 'google-chrome', 'chromium', 'firefox']).optional(),
   opencodeServerUrl: z.string().max(256).optional(),
-  opencodeBinaryPath: z.string().max(1024).optional(),
-  antigravityPath: z.string().max(1024).optional(),
+  opencodeBinaryPath: z
+    .string()
+    .max(1024)
+    .refine(isAllowedToolPath, 'Solo se permite ruta absoluta al binario opencode')
+    .optional(),
+  antigravityPath: z
+    .string()
+    .max(1024)
+    .refine(isAllowedToolPath, 'Solo se permite ruta absoluta a agy o antigravity')
+    .optional(),
   sidebarCollapsed: z.boolean().optional(),
   confirmExternalLinks: z.boolean().optional()
 })
@@ -40,7 +60,7 @@ export const viewBoundsSchema = z.object({
 })
 
 export const workspaceBoundsPayloadSchema = z.object({
-  mode: z.enum(['single', 'dual', 'quad', 'focus']),
+  mode: workspaceModeSchema,
   orientation: z.enum(['horizontal', 'vertical']),
   slots: z
     .array(
@@ -52,16 +72,47 @@ export const workspaceBoundsPayloadSchema = z.object({
     .max(4)
 })
 
+export const setZoomSchema = z.object({
+  providerId: aiProviderIdSchema,
+  zoomFactor: z.number().finite().min(0.5).max(1.5)
+})
+
+export const broadcastPromptSchema = z.object({
+  providerIds: z.array(aiProviderIdSchema).min(1).max(4),
+  prompt: z.string().trim().min(1, 'Escribe un prompt').max(100_000),
+  pressEnter: z.boolean().default(false)
+})
+
 export const githubSaveTokenSchema = z.object({
   token: z.string().trim().min(10, 'El token de GitHub es demasiado corto').max(512)
 })
 
+export const githubLoginSchema = z
+  .string()
+  .trim()
+  .regex(/^[a-zA-Z0-9-]{1,39}$/, 'Nombre de usuario de GitHub inválido')
+
 export const githubCloneRepoSchema = z.object({
-  cloneUrl: z.string().trim().url('URL de clonado inválida').refine(
-    (u) => u.startsWith('https://github.com/'),
-    'Solo se permiten repositorios HTTPS de github.com'
-  ),
-  destinationDir: z.string().trim().min(1, 'Selecciona un directorio destino').max(1024)
+  cloneUrl: z
+    .string()
+    .trim()
+    .url('URL de clonado inválida')
+    .refine((raw) => {
+      try {
+        const parsed = new URL(raw)
+        if (parsed.protocol !== 'https:' || parsed.hostname !== 'github.com') return false
+        if (parsed.username || parsed.password || parsed.search || parsed.hash) return false
+        return /^\/[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+(?:\.git)?$/.test(parsed.pathname)
+      } catch {
+        return false
+      }
+    }, 'Solo se permiten repositorios HTTPS válidos de github.com sin credenciales ni parámetros'),
+  destinationDir: z
+    .string()
+    .trim()
+    .min(1, 'Selecciona un directorio destino')
+    .max(1024)
+    .refine((p) => p.startsWith('/'), 'El directorio destino debe ser una ruta absoluta')
 })
 
 export function isValidSafeExternalUrl(rawUrl: string): boolean {

@@ -1,4 +1,4 @@
-import { existsSync } from 'fs'
+import { existsSync, statSync } from 'fs'
 import { execFile } from 'child_process'
 import { homedir } from 'os'
 import { join } from 'path'
@@ -43,10 +43,15 @@ export class GitHubService {
       preferSource === 'token' ? Boolean(token) : Boolean(token && !ghAuth)
 
     if (useToken && token) {
-      const url = endpoint.startsWith('http')
+      const rawUrl = endpoint.startsWith('http')
         ? endpoint
         : `https://api.github.com${endpoint.startsWith('/') ? endpoint : `/${endpoint}`}`
-      const res = await fetch(url, {
+      const parsedUrl = new URL(rawUrl)
+      if (parsedUrl.protocol !== 'https:' || parsedUrl.hostname !== 'api.github.com') {
+        throw new Error('Destino no permitido para el token de GitHub.')
+      }
+      const res = await fetch(parsedUrl.toString(), {
+        redirect: 'error',
         headers: {
           Accept: 'application/vnd.github+json',
           Authorization: `Bearer ${token}`,
@@ -55,8 +60,7 @@ export class GitHubService {
         }
       })
       if (!res.ok) {
-        const text = await res.text()
-        throw new Error(`GitHub API HTTP ${res.status}: ${text.slice(0, 180)}`)
+        throw new Error(`GitHub API respondió con HTTP ${res.status}.`)
       }
       return { data: (await res.json()) as T, source: 'token' }
     }
@@ -187,15 +191,19 @@ export class GitHubService {
     cloneUrl: string,
     destinationDir: string
   ): Promise<{ ok: boolean; targetPath: string; message: string }> {
-    if (!existsSync(destinationDir)) {
-      throw new Error('El directorio destino no existe.')
+    if (!existsSync(destinationDir) || !statSync(destinationDir).isDirectory()) {
+      throw new Error('El directorio destino no existe o no es una carpeta.')
     }
-    const repoName = cloneUrl.split('/').pop()?.replace(/\.git$/, '') || 'repo'
+    const parsed = new URL(cloneUrl)
+    const repoName = (parsed.pathname.split('/').pop() || 'repo').replace(/\.git$/, '')
+    if (!/^[A-Za-z0-9_.-]+$/.test(repoName) || repoName === '.' || repoName === '..') {
+      throw new Error('Nombre de repositorio inválido.')
+    }
     const targetPath = join(destinationDir, repoName)
     if (existsSync(targetPath)) {
       throw new Error(`Ya existe una carpeta llamada "${repoName}" en ese directorio.`)
     }
-    await execFileAsync('git', ['clone', cloneUrl, targetPath], { timeout: 120_000 })
+    await execFileAsync('git', ['clone', '--', cloneUrl, targetPath], { timeout: 120_000 })
     this.repo.logActivity('github', repoName, 'cloned', `Repositorio clonado: ${repoName}`)
     return {
       ok: true,

@@ -7,9 +7,11 @@ interface Migration {
   up: (db: Database.Database) => void
 }
 
+const ALL_PROVIDER_IDS_SQL = AI_PROVIDERS.map((p) => `'${p.id}'`).join(', ')
+
 const INITIAL_SCHEMA_SQL = `
 CREATE TABLE IF NOT EXISTS ai_providers (
-  id TEXT PRIMARY KEY CHECK (id IN ('chatgpt', 'claude', 'gemini', 'deepseek')),
+  id TEXT PRIMARY KEY CHECK (id IN (${ALL_PROVIDER_IDS_SQL})),
   name TEXT NOT NULL,
   url TEXT NOT NULL,
   partition TEXT NOT NULL UNIQUE,
@@ -65,10 +67,10 @@ export const MIGRATIONS: Migration[] = [
       const now = new Date().toISOString()
       const insertProvider = db.prepare(`
         INSERT OR IGNORE INTO ai_providers (id, name, url, partition, enabled, display_order, last_opened_at, prefer_external)
-        VALUES (?, ?, ?, ?, 1, ?, NULL, 0)
+        VALUES (?, ?, ?, ?, ?, ?, NULL, 0)
       `)
       AI_PROVIDERS.forEach((p, index) => {
-        insertProvider.run(p.id, p.name, p.url, p.partition, index)
+        insertProvider.run(p.id, p.name, p.url, p.partition, p.defaultEnabled ? 1 : 0, index)
       })
 
       const insertSession = db.prepare(`
@@ -101,6 +103,48 @@ export const MIGRATIONS: Migration[] = [
           updated_at TEXT NOT NULL
         );
       `)
+    }
+  },
+  {
+    version: 5,
+    name: 'expand_ai_providers_catalog',
+    up: (db) => {
+      // Recreate ai_providers with expanded CHECK constraint while keeping existing rows intact
+      db.pragma('foreign_keys = OFF')
+      try {
+        db.exec(`
+          CREATE TABLE IF NOT EXISTS ai_providers_new (
+            id TEXT PRIMARY KEY CHECK (id IN (${ALL_PROVIDER_IDS_SQL})),
+            name TEXT NOT NULL,
+            url TEXT NOT NULL,
+            partition TEXT NOT NULL UNIQUE,
+            enabled INTEGER NOT NULL DEFAULT 1,
+            display_order INTEGER NOT NULL DEFAULT 0,
+            last_opened_at TEXT,
+            prefer_external INTEGER NOT NULL DEFAULT 0
+          );
+          INSERT OR IGNORE INTO ai_providers_new (id, name, url, partition, enabled, display_order, last_opened_at, prefer_external)
+          SELECT id, name, url, partition, enabled, display_order, last_opened_at, prefer_external FROM ai_providers;
+          DROP TABLE ai_providers;
+          ALTER TABLE ai_providers_new RENAME TO ai_providers;
+        `)
+
+        const now = new Date().toISOString()
+        const insertProvider = db.prepare(`
+          INSERT OR IGNORE INTO ai_providers (id, name, url, partition, enabled, display_order, last_opened_at, prefer_external)
+          VALUES (?, ?, ?, ?, ?, ?, NULL, 0)
+        `)
+        const insertSession = db.prepare(`
+          INSERT OR IGNORE INTO browser_sessions (id, provider_id, partition, last_url, last_title, status, updated_at)
+          VALUES (?, ?, ?, ?, ?, 'idle', ?)
+        `)
+        AI_PROVIDERS.forEach((p, index) => {
+          insertProvider.run(p.id, p.name, p.url, p.partition, p.defaultEnabled ? 1 : 0, index)
+          insertSession.run(`session-${p.id}`, p.id, p.partition, p.url, p.name, now)
+        })
+      } finally {
+        db.pragma('foreign_keys = ON')
+      }
     }
   }
 ]

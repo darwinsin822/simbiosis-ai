@@ -46,6 +46,13 @@ const simbiosisApi = {
     reload: (id: AIProviderId) => invoke<boolean>(IPC_CHANNELS.BROWSER_RELOAD, id),
     goBack: (id: AIProviderId) => invoke<boolean>(IPC_CHANNELS.BROWSER_GO_BACK, id),
     goForward: (id: AIProviderId) => invoke<boolean>(IPC_CHANNELS.BROWSER_GO_FORWARD, id),
+    setZoom: (providerId: AIProviderId, zoomFactor: number) =>
+      invoke<number>(IPC_CHANNELS.BROWSER_SET_ZOOM, { providerId, zoomFactor }),
+    broadcastPrompt: (input: {
+      providerIds: AIProviderId[]
+      prompt: string
+      pressEnter?: boolean
+    }) => invoke(IPC_CHANNELS.BROWSER_BROADCAST_PROMPT, input),
     closeView: (id: AIProviderId) => invoke<boolean>(IPC_CHANNELS.BROWSER_CLOSE_VIEW, id),
     openExternal: (id: AIProviderId) => invoke<boolean>(IPC_CHANNELS.BROWSER_OPEN_EXTERNAL, id),
     clearSession: (id: AIProviderId) => invoke<boolean>(IPC_CHANNELS.BROWSER_CLEAR_SESSION, id),

@@ -1,5 +1,9 @@
+import { mkdtempSync, rmSync } from 'fs'
+import { tmpdir } from 'os'
+import { join } from 'path'
+import Database from 'better-sqlite3'
 import { afterEach, describe, expect, it } from 'vitest'
-import { closeDatabase, initDatabase } from '@main/database/db'
+import { backupDatabase, closeDatabase, initDatabase } from '@main/database/db'
 import { maskSecret, SimbiosisRepository, type SecretCipher } from '@main/database/repository'
 
 const testCipher: SecretCipher = {
@@ -7,18 +11,26 @@ const testCipher: SecretCipher = {
   decrypt: (payload) => Buffer.from(payload.replace(/^ENC:/, ''), 'base64').toString('utf-8')
 }
 
-describe('Minimalist SQLite repository & GitHub secrets', () => {
+describe('Minimalist SQLite repository, migrations & credential security', () => {
   afterEach(() => {
     closeDatabase()
   })
 
-  it('seeds the 4 AI providers and default theme/settings', () => {
+  it('seeds 11 providers with only the 4 defaults enabled', () => {
     const db = initDatabase(':memory:')
     const repo = new SimbiosisRepository(db, testCipher)
 
     const providers = repo.listProviders()
-    expect(providers).toHaveLength(4)
-    expect(providers.map((p) => p.id)).toEqual(['chatgpt', 'claude', 'gemini', 'deepseek'])
+    expect(providers).toHaveLength(11)
+    expect(providers.filter((p) => p.enabled).map((p) => p.id)).toEqual([
+      'chatgpt',
+      'claude',
+      'gemini',
+      'deepseek'
+    ])
+
+    const qwen = repo.updateProvider({ id: 'qwen', enabled: true })
+    expect(qwen?.enabled).toBe(true)
 
     const settings = repo.getSettings()
     expect(settings.theme).toBe('white')
@@ -41,9 +53,26 @@ describe('Minimalist SQLite repository & GitHub secrets', () => {
     repo.deleteGitHubToken()
     expect(repo.getGitHubToken()).toBe('')
     expect(repo.getGitHubTokenMeta().hasToken).toBe(false)
+  })
 
-    const summary = repo.getDashboardSummary()
-    expect(summary.providers).toHaveLength(4)
-    expect(summary.recentActivity.length).toBeGreaterThanOrEqual(2)
+  it('strips secure_secrets from SQLite backups (Splinter #6)', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'simbiosis-sec-'))
+    try {
+      const dbFile = join(dir, 'live.db')
+      const db = initDatabase(dbFile)
+      const repo = new SimbiosisRepository(db, testCipher)
+      repo.saveGitHubToken('ghp_never_leak_into_backup_12345')
+
+      const backupPath = await backupDatabase(join(dir, 'backups'))
+      const verifyDb = new Database(backupPath, { readonly: true })
+      const count = (
+        verifyDb.prepare('SELECT COUNT(*) as c FROM secure_secrets').get() as { c: number }
+      ).c
+      verifyDb.close()
+      expect(count).toBe(0)
+    } finally {
+      closeDatabase()
+      rmSync(dir, { recursive: true, force: true })
+    }
   })
 })

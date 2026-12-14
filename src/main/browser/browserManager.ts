@@ -1,8 +1,14 @@
-import { BrowserWindow, WebContentsView, session, shell } from 'electron'
+import { app, BrowserWindow, WebContentsView, clipboard, session, shell } from 'electron'
 import { spawn } from 'child_process'
 import { AI_PROVIDER_MAP, AI_PROVIDERS } from '@shared/constants/providers'
 import { isHostAllowed, isValidSafeExternalUrl } from '@shared/schemas'
-import type { AIProviderId, BrowserViewStatus, ViewBounds, WorkspaceBoundsPayload } from '@shared/types'
+import type {
+  AIProviderId,
+  BroadcastResultItem,
+  BrowserViewStatus,
+  ViewBounds,
+  WorkspaceBoundsPayload
+} from '@shared/types'
 import type { SimbiosisRepository } from '../database/repository'
 
 type StatusListener = (status: BrowserViewStatus) => void
@@ -26,6 +32,7 @@ export class BrowserManager {
         title: p.name,
         canGoBack: false,
         canGoForward: false,
+        zoomFactor: 1,
         lastError: null,
         compatibilityState: 'idle'
       })
@@ -58,10 +65,19 @@ export class BrowserManager {
     const def = AI_PROVIDER_MAP[providerId]
     const providerSession = session.fromPartition(def.partition, { cache: true })
 
-    // Restrict unexpected permissions on third-party web pages
-    providerSession.setPermissionRequestHandler((_webContents, permission, callback) => {
-      const allowedPermissions = new Set(['clipboard-read', 'clipboard-sanitized-write', 'notifications'])
-      callback(allowedPermissions.has(permission))
+    // Security (Splinter): never silently grant clipboard-read; verify origin against provider allowlist
+    providerSession.setPermissionRequestHandler((_webContents, permission, callback, details) => {
+      const originAllowed = details?.requestingUrl
+        ? isHostAllowed(details.requestingUrl, def.allowedHosts)
+        : false
+      const allowedPermissions = new Set(['clipboard-sanitized-write', 'notifications'])
+      callback(originAllowed && allowedPermissions.has(permission))
+    })
+    providerSession.setPermissionCheckHandler((_webContents, permission, requestingOrigin) => {
+      const originAllowed = requestingOrigin
+        ? isHostAllowed(requestingOrigin, def.allowedHosts)
+        : false
+      return originAllowed && permission === 'notifications'
     })
 
     const view = new WebContentsView({
@@ -71,7 +87,7 @@ export class BrowserManager {
         nodeIntegration: false,
         sandbox: true,
         spellcheck: true,
-        devTools: true
+        devTools: !app.isPackaged
       }
     })
 
@@ -126,7 +142,7 @@ export class BrowserManager {
       this.repo.updateBrowserSession(providerId, validatedURL || def.url, def.name, 'error')
     })
 
-    // Allowlist navigation inside WebContentsView; open anything else externally
+    // Allowlist navigation & server redirects inside WebContentsView; open anything else externally
     wc.on('will-navigate', (event, targetUrl) => {
       if (!isHostAllowed(targetUrl, def.allowedHosts)) {
         event.preventDefault()
@@ -136,7 +152,16 @@ export class BrowserManager {
       }
     })
 
-    // Popups: allow OAuth popups on allowed hosts; otherwise open externally
+    wc.on('will-redirect', (event, targetUrl) => {
+      if (!isHostAllowed(targetUrl, def.allowedHosts)) {
+        event.preventDefault()
+        if (isValidSafeExternalUrl(targetUrl)) {
+          void this.openUrlExternal(targetUrl)
+        }
+      }
+    })
+
+    // Popups: allow OAuth popups on allowed hosts; apply identical security guards to child window
     wc.setWindowOpenHandler(({ url }) => {
       if (isHostAllowed(url, def.allowedHosts)) {
         return {
@@ -150,7 +175,8 @@ export class BrowserManager {
               partition: def.partition,
               contextIsolation: true,
               nodeIntegration: false,
-              sandbox: true
+              sandbox: true,
+              devTools: !app.isPackaged
             }
           }
         }
@@ -159,6 +185,26 @@ export class BrowserManager {
         void this.openUrlExternal(url)
       }
       return { action: 'deny' }
+    })
+
+    wc.on('did-create-window', (childWindow) => {
+      const childWc = childWindow.webContents
+      const guardChild = (event: Electron.Event, targetUrl: string) => {
+        if (!isHostAllowed(targetUrl, def.allowedHosts)) {
+          event.preventDefault()
+          if (isValidSafeExternalUrl(targetUrl)) {
+            void this.openUrlExternal(targetUrl)
+          }
+        }
+      }
+      childWc.on('will-navigate', guardChild)
+      childWc.on('will-redirect', guardChild)
+      childWc.setWindowOpenHandler(({ url }) => {
+        if (isValidSafeExternalUrl(url)) {
+          void this.openUrlExternal(url)
+        }
+        return { action: 'deny' }
+      })
     })
 
     this.views.set(providerId, view)
@@ -238,6 +284,86 @@ export class BrowserManager {
     if (view?.webContents.navigationHistory.canGoForward()) {
       view.webContents.navigationHistory.goForward()
     }
+  }
+
+  setZoom(providerId: AIProviderId, zoomFactor: number): number {
+    const clamped = Math.max(0.5, Math.min(1.5, Math.round(zoomFactor * 100) / 100))
+    const view = this.views.get(providerId)
+    if (view && !view.webContents.isDestroyed()) {
+      view.webContents.setZoomFactor(clamped)
+    }
+    this.emitStatus(providerId, { zoomFactor: clamped })
+    return clamped
+  }
+
+  async broadcastPrompt(
+    providerIds: AIProviderId[],
+    prompt: string,
+    pressEnter: boolean
+  ): Promise<BroadcastResultItem[]> {
+    const results: BroadcastResultItem[] = []
+    // Always copy once to clipboard so user can manually paste if a site blocks insertion
+    clipboard.writeText(prompt)
+
+    for (const providerId of providerIds) {
+      const view = this.views.get(providerId)
+      const def = AI_PROVIDER_MAP[providerId]
+      if (!view || view.webContents.isDestroyed()) {
+        results.push({
+          providerId,
+          ok: false,
+          method: 'not_mounted',
+          message: `${def.name} no está abierto en el workspace.`
+        })
+        continue
+      }
+
+      try {
+        const wc = view.webContents
+        wc.focus()
+        // Focus the active composer element without touching auth/cookies/tokens
+        const focused = await wc.executeJavaScript(
+          `(() => {
+            const el = document.querySelector('textarea:not([disabled]), [contenteditable="true"]:not([aria-hidden="true"]), div[role="textbox"]');
+            if (el) { el.focus(); return true; }
+            return false;
+          })()`,
+          true
+        )
+
+        if (focused) {
+          await wc.insertText(prompt)
+          if (pressEnter) {
+            wc.sendInputEvent({ type: 'keyDown', keyCode: 'Return' })
+            wc.sendInputEvent({ type: 'keyUp', keyCode: 'Return' })
+          }
+          results.push({
+            providerId,
+            ok: true,
+            method: 'inserted',
+            message: pressEnter
+              ? `Enviado a ${def.name}`
+              : `Insertado en ${def.name} (listo para revisar y enviar)`
+          })
+        } else {
+          results.push({
+            providerId,
+            ok: true,
+            method: 'clipboard_fallback',
+            message: `${def.name}: no se detectó campo de texto; copiado al portapapeles (Ctrl+V).`
+          })
+        }
+      } catch {
+        results.push({
+          providerId,
+          ok: true,
+          method: 'clipboard_fallback',
+          message: `${def.name}: copiado al portapapeles (Ctrl+V).`
+        })
+      }
+    }
+
+    return results
   }
 
   closeView(providerId: AIProviderId): void {

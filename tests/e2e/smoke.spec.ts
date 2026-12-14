@@ -37,10 +37,17 @@ test('minimalist SIMBIOSIS AI navigation, themes, and GitHub integration', async
     await window.getByRole('link', { name: 'Integraciones' }).click()
     await expect(window.getByRole('heading', { name: 'Integraciones', exact: true })).toBeVisible()
 
-    // Verify Settings & all themes
+    // Verify AI Workspace ChatHub features (Triple & Broadcast)
+    await window.getByRole('link', { name: 'AI Workspace' }).click()
+    await expect(window.getByRole('button', { name: 'Triple', exact: true })).toBeVisible()
+    await expect(window.getByRole('button', { name: 'Broadcast' })).toBeVisible()
+
+    // Verify Settings, themes, and expanded models (Qwen, Kimi)
     await window.getByRole('link', { name: 'Configuración' }).click()
     await expect(window.getByRole('heading', { name: 'Configuración', exact: true })).toBeVisible()
     await expect(window.getByText('Temas y apariencia')).toBeVisible()
+    await expect(window.getByText('Qwen', { exact: true })).toBeVisible()
+    await expect(window.getByText('Kimi', { exact: true })).toBeVisible()
 
     await window.getByRole('button', { name: /Modo Oscuro/i }).click()
     await expect(window.locator('html')).toHaveAttribute('data-theme', 'dark')

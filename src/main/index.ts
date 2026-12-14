@@ -31,7 +31,7 @@ function bootstrap(): void {
     }
   })
 
-  registerIpcHandlers(repo, browserManager, integrations, github)
+  registerIpcHandlers(mainWindow, repo, browserManager, integrations, github)
 
   mainWindow.on('closed', () => {
     browserManager?.disposeAll()

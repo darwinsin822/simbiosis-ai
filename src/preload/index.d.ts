@@ -3,6 +3,7 @@ import type {
   AIProviderId,
   AIProviderRecord,
   AppSettings,
+  BroadcastResultItem,
   BrowserViewStatus,
   DashboardSummary,
   GitHubIssueOrPr,
@@ -62,6 +63,12 @@ export interface SimbiosisWindowApi {
     reload: (id: AIProviderId) => Promise<IpcResult<boolean>>
     goBack: (id: AIProviderId) => Promise<IpcResult<boolean>>
     goForward: (id: AIProviderId) => Promise<IpcResult<boolean>>
+    setZoom: (providerId: AIProviderId, zoomFactor: number) => Promise<IpcResult<number>>
+    broadcastPrompt: (input: {
+      providerIds: AIProviderId[]
+      prompt: string
+      pressEnter?: boolean
+    }) => Promise<IpcResult<BroadcastResultItem[]>>
     closeView: (id: AIProviderId) => Promise<IpcResult<boolean>>
     openExternal: (id: AIProviderId) => Promise<IpcResult<boolean>>
     clearSession: (id: AIProviderId) => Promise<IpcResult<boolean>>

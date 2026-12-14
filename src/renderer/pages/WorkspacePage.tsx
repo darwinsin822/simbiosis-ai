@@ -1,13 +1,18 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react'
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   ArrowLeft,
+  ArrowLeftRight,
   ArrowRight,
   Columns2,
+  Columns3,
   ExternalLink,
   Grid2x2,
+  Minus,
   PanelRight,
+  Plus,
   RotateCw,
   Rows2,
+  Send,
   Square,
   Trash2,
   X
@@ -20,6 +25,7 @@ import { cn } from '@renderer/utils/cn'
 
 function getSlotCount(mode: WorkspaceLayoutMode): number {
   if (mode === 'dual') return 2
+  if (mode === 'triple') return 3
   if (mode === 'quad') return 4
   return 1
 }
@@ -29,6 +35,7 @@ export function WorkspacePage(): React.ReactElement {
   const dualOrientation = useAppStore((s) => s.dualOrientation)
   const workspaceSlots = useAppStore((s) => s.workspaceSlots)
   const browserStatuses = useAppStore((s) => s.browserStatuses)
+  const providers = useAppStore((s) => s.providers)
   const setWorkspaceMode = useAppStore((s) => s.setWorkspaceMode)
   const setDualOrientation = useAppStore((s) => s.setDualOrientation)
   const setSlotProvider = useAppStore((s) => s.setSlotProvider)
@@ -39,6 +46,21 @@ export function WorkspacePage(): React.ReactElement {
   const [closedSlots, setClosedSlots] = useState<Record<number, boolean>>({})
   const [focusRepos, setFocusRepos] = useState<GitHubRepo[]>([])
 
+  // ChatHub-inspired Prompt Broadcast bar
+  const [broadcastOpen, setBroadcastOpen] = useState(false)
+  const [broadcastText, setBroadcastText] = useState('')
+  const [broadcastPressEnter, setBroadcastPressEnter] = useState(false)
+  const [broadcastBusy, setBroadcastBusy] = useState(false)
+  const [broadcastTargets, setBroadcastTargets] = useState<Record<string, boolean>>({})
+
+  const enabledProviders = useMemo(() => {
+    const enabled = providers.filter((p) => p.enabled)
+    if (enabled.length > 0) {
+      return enabled.map((p) => AI_PROVIDER_MAP[p.id]).filter(Boolean)
+    }
+    return AI_PROVIDERS.filter((p) => p.defaultEnabled)
+  }, [providers])
+
   useEffect(() => {
     if (workspaceMode !== 'focus') return
     void window.simbiosis.github.listRepos().then((res) => {
@@ -47,6 +69,48 @@ export function WorkspacePage(): React.ReactElement {
   }, [workspaceMode])
 
   const slotCount = getSlotCount(workspaceMode)
+
+  const visibleProviderIds = useMemo(() => {
+    const ids: AIProviderId[] = []
+    for (let i = 0; i < slotCount; i++) {
+      if (!closedSlots[i] && !ids.includes(workspaceSlots[i])) {
+        ids.push(workspaceSlots[i])
+      }
+    }
+    return ids
+  }, [closedSlots, slotCount, workspaceSlots])
+
+  // Keyboard shortcuts (Ctrl+1..4 layouts, Ctrl+B broadcast bar)
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null
+      const inEditable =
+        target &&
+        (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)
+      if (!e.ctrlKey && !e.metaKey) return
+      if (e.key.toLowerCase() === 'b') {
+        e.preventDefault()
+        setBroadcastOpen((v) => !v)
+        return
+      }
+      if (inEditable) return
+      if (e.key === '1') {
+        e.preventDefault()
+        setWorkspaceMode('single')
+      } else if (e.key === '2') {
+        e.preventDefault()
+        setWorkspaceMode('dual')
+      } else if (e.key === '3') {
+        e.preventDefault()
+        setWorkspaceMode('triple')
+      } else if (e.key === '4') {
+        e.preventDefault()
+        setWorkspaceMode('quad')
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [setWorkspaceMode])
 
   const syncBounds = useCallback(() => {
     const slots: Array<{
@@ -89,7 +153,7 @@ export function WorkspacePage(): React.ReactElement {
       observer.disconnect()
       window.removeEventListener('resize', syncBounds)
     }
-  }, [syncBounds])
+  }, [syncBounds, broadcastOpen])
 
   useEffect(() => {
     return () => {
@@ -103,6 +167,20 @@ export function WorkspacePage(): React.ReactElement {
     void window.simbiosis.browser.closeView(providerId)
   }
 
+  const handleSwapWithNext = (index: number) => {
+    const nextIndex = (index + 1) % slotCount
+    const a = workspaceSlots[index]
+    const b = workspaceSlots[nextIndex]
+    setSlotProvider(index, b)
+    setSlotProvider(nextIndex, a)
+  }
+
+  const handleZoom = (providerId: AIProviderId, delta: number | 'reset') => {
+    const current = browserStatuses[providerId]?.zoomFactor ?? 1
+    const next = delta === 'reset' ? 1 : Math.max(0.5, Math.min(1.5, Number((current + delta).toFixed(2))))
+    void window.simbiosis.browser.setZoom(providerId, next)
+  }
+
   const handleClearSession = async (providerId: AIProviderId) => {
     const res = await window.simbiosis.browser.clearSession(providerId)
     if (res.ok) {
@@ -112,20 +190,51 @@ export function WorkspacePage(): React.ReactElement {
     }
   }
 
+  const handleBroadcast = async (e: React.FormEvent) => {
+    e.preventDefault()
+    const prompt = broadcastText.trim()
+    if (!prompt || broadcastBusy) return
+    const targetIds = visibleProviderIds.filter((id) => broadcastTargets[id] !== false)
+    if (targetIds.length === 0) {
+      pushToast('Selecciona al menos una vista activa para enviar.', 'error')
+      return
+    }
+    setBroadcastBusy(true)
+    const res = await window.simbiosis.browser.broadcastPrompt({
+      providerIds: targetIds,
+      prompt,
+      pressEnter: broadcastPressEnter
+    })
+    setBroadcastBusy(false)
+    if (res.ok && res.data) {
+      const inserted = res.data.filter((r) => r.method === 'inserted').length
+      const fallback = res.data.filter((r) => r.method === 'clipboard_fallback').length
+      setBroadcastText('')
+      pushToast(
+        `Broadcast: ${inserted} insertado(s)${fallback > 0 ? `, ${fallback} en portapapeles (Ctrl+V)` : ''}`,
+        'success'
+      )
+    } else {
+      pushToast(res.error ?? 'Error al enviar el prompt simultáneo', 'error')
+    }
+  }
+
   const gridClass =
     workspaceMode === 'quad'
       ? 'grid-cols-2 grid-rows-2'
-      : workspaceMode === 'dual'
-        ? dualOrientation === 'horizontal'
-          ? 'grid-cols-2 grid-rows-1'
-          : 'grid-cols-1 grid-rows-2'
-        : 'grid-cols-1 grid-rows-1'
+      : workspaceMode === 'triple'
+        ? 'grid-cols-3 grid-rows-1'
+        : workspaceMode === 'dual'
+          ? dualOrientation === 'horizontal'
+            ? 'grid-cols-2 grid-rows-1'
+            : 'grid-cols-1 grid-rows-2'
+          : 'grid-cols-1 grid-rows-1'
 
   return (
     <div className="flex h-full w-full flex-col overflow-hidden bg-white">
       <header className="flex h-12 shrink-0 items-center justify-between gap-3 border-b border-[#E5E7EB] bg-white px-4">
-        <div className="flex items-center gap-2">
-          <h1 className="text-sm font-semibold text-[#171717]">AI Workspace</h1>
+        <div className="flex items-center gap-2 overflow-x-auto">
+          <h1 className="text-sm font-semibold text-[#171717] whitespace-nowrap">AI Workspace</h1>
           <span className="h-4 w-px bg-[#D4D4D4]" />
           <div className="flex items-center rounded-md border border-[#E5E7EB] bg-[#F7F7F7] p-0.5">
             {WORKSPACE_MODES.map((m) => {
@@ -134,17 +243,19 @@ export function WorkspacePage(): React.ReactElement {
                   ? Square
                   : m.id === 'dual'
                     ? Columns2
-                    : m.id === 'quad'
-                      ? Grid2x2
-                      : PanelRight
+                    : m.id === 'triple'
+                      ? Columns3
+                      : m.id === 'quad'
+                        ? Grid2x2
+                        : PanelRight
               return (
                 <button
                   key={m.id}
                   type="button"
-                  title={m.description}
+                  title={`${m.description}${m.shortcut ? ` (${m.shortcut})` : ''}`}
                   onClick={() => setWorkspaceMode(m.id)}
                   className={cn(
-                    'inline-flex h-7 items-center gap-1.5 rounded px-2.5 text-xs font-medium transition-colors',
+                    'inline-flex h-7 items-center gap-1.5 rounded px-2.5 text-xs font-medium transition-colors whitespace-nowrap',
                     workspaceMode === m.id
                       ? 'bg-white text-[#171717] shadow-subtle'
                       : 'text-[#737373] hover:text-[#171717]'
@@ -188,9 +299,16 @@ export function WorkspacePage(): React.ReactElement {
             </div>
           ) : null}
         </div>
-        <div className="hidden items-center gap-2 text-xs text-[#737373] md:flex">
-          <span>WebContentsView · Sesiones aisladas</span>
-        </div>
+
+        <Button
+          size="sm"
+          variant={broadcastOpen ? 'primary' : 'secondary'}
+          onClick={() => setBroadcastOpen((v) => !v)}
+          title="Envío simultáneo a múltiples paneles (Ctrl+B)"
+        >
+          <Send className="h-3.5 w-3.5" />
+          Broadcast
+        </Button>
       </header>
 
       <div className="flex min-h-0 flex-1 overflow-hidden">
@@ -203,11 +321,12 @@ export function WorkspacePage(): React.ReactElement {
             const def = AI_PROVIDER_MAP[providerId]
             const status = browserStatuses[providerId]
             const isClosed = Boolean(closedSlots[idx])
+            const zoomPct = Math.round((status?.zoomFactor ?? 1) * 100)
 
             return (
               <div key={idx} className="flex min-h-0 min-w-0 flex-col bg-white">
-                <div className="flex h-9 shrink-0 items-center justify-between gap-2 border-b border-[#E5E7EB] bg-[#F7F7F7] px-2.5">
-                  <div className="flex min-w-0 items-center gap-2">
+                <div className="flex h-9 shrink-0 items-center justify-between gap-2 border-b border-[#E5E7EB] bg-[#F7F7F7] px-2">
+                  <div className="flex min-w-0 items-center gap-1.5">
                     <Select
                       aria-label={`Seleccionar plataforma para panel ${idx + 1}`}
                       value={providerId}
@@ -217,11 +336,14 @@ export function WorkspacePage(): React.ReactElement {
                       }}
                       className="h-6 w-36 border-[#E5E7EB] bg-white px-2 py-0 text-xs"
                     >
-                      {AI_PROVIDERS.map((p) => (
+                      {enabledProviders.map((p) => (
                         <option key={p.id} value={p.id}>
                           {p.name}
                         </option>
                       ))}
+                      {!enabledProviders.some((p) => p.id === providerId) ? (
+                        <option value={providerId}>{def.name}</option>
+                      ) : null}
                     </Select>
                     {status?.isLoading ? (
                       <Badge tone="outline">Cargando…</Badge>
@@ -233,6 +355,45 @@ export function WorkspacePage(): React.ReactElement {
                   </div>
 
                   <div className="flex items-center gap-0.5">
+                    {slotCount > 1 ? (
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="h-6 w-6"
+                        title="Intercambiar con siguiente panel"
+                        onClick={() => handleSwapWithNext(idx)}
+                      >
+                        <ArrowLeftRight className="h-3 w-3" />
+                      </Button>
+                    ) : null}
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="h-6 w-6"
+                      title="Reducir zoom"
+                      disabled={isClosed}
+                      onClick={() => handleZoom(providerId, -0.1)}
+                    >
+                      <Minus className="h-3 w-3" />
+                    </Button>
+                    <button
+                      type="button"
+                      onClick={() => handleZoom(providerId, 'reset')}
+                      title="Restablecer zoom a 100%"
+                      className="px-0.5 text-[10px] tabular-nums text-[#737373] hover:text-[#171717]"
+                    >
+                      {zoomPct}%
+                    </button>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="h-6 w-6"
+                      title="Aumentar zoom"
+                      disabled={isClosed}
+                      onClick={() => handleZoom(providerId, 0.1)}
+                    >
+                      <Plus className="h-3 w-3" />
+                    </Button>
                     <Button
                       variant="ghost"
                       size="icon"
@@ -393,6 +554,69 @@ export function WorkspacePage(): React.ReactElement {
           </aside>
         ) : null}
       </div>
+
+      {/* ChatHub-style unified Prompt Broadcast bar */}
+      {broadcastOpen ? (
+        <form
+          onSubmit={handleBroadcast}
+          className="shrink-0 space-y-2 border-t border-[#E5E7EB] bg-[#F7F7F7] px-4 py-3"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-[#737373]">Enviar a:</span>
+              {visibleProviderIds.map((id) => {
+                const checked = broadcastTargets[id] !== false
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    onClick={() =>
+                      setBroadcastTargets((prev) => ({ ...prev, [id]: !checked }))
+                    }
+                    className={cn(
+                      'rounded border px-2 py-0.5 text-[11px] font-medium transition-colors',
+                      checked
+                        ? 'border-[#171717] bg-[#171717] text-white'
+                        : 'border-[#E5E7EB] bg-white text-[#737373]'
+                    )}
+                  >
+                    {AI_PROVIDER_MAP[id].name}
+                  </button>
+                )
+              })}
+            </div>
+            <label className="flex cursor-pointer items-center gap-1.5 text-[11px] text-[#737373]">
+              <input
+                type="checkbox"
+                checked={broadcastPressEnter}
+                onChange={(e) => setBroadcastPressEnter(e.target.checked)}
+              />
+              Presionar Enter automáticamente
+            </label>
+          </div>
+          <div className="flex items-end gap-2">
+            <textarea
+              value={broadcastText}
+              onChange={(e) => setBroadcastText(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+                  void handleBroadcast(e)
+                }
+              }}
+              placeholder="Escribe un solo prompt para enviarlo a las vistas seleccionadas… (Ctrl+Enter)"
+              className="min-h-[44px] max-h-28 flex-1 rounded-md border border-[#E5E7EB] bg-white px-3 py-2 text-sm text-[#171717] focus:border-[#171717] focus:outline-none"
+            />
+            <Button
+              type="submit"
+              variant="primary"
+              disabled={broadcastBusy || !broadcastText.trim()}
+            >
+              <Send className="h-4 w-4" />
+              {broadcastBusy ? 'Enviando…' : 'Enviar'}
+            </Button>
+          </div>
+        </form>
+      ) : null}
     </div>
   )
 }
