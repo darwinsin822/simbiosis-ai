@@ -3,26 +3,48 @@
   <h1>SIMBIOSIS AI</h1>
   <p><strong>Plataforma de escritorio multi-IA minimalista para Linux Mint Cinnamon</strong></p>
   <p>Centraliza ChatGPT, Claude, Google Gemini, DeepSeek y 7 modelos web opcionales junto con GitHub, OpenCode y herramientas locales en una interfaz limpia, segura y personalizable.</p>
+  <p>
+    <a href="https://github.com/darwinsin822/simbiosis-ai/releases/latest/download/simbiosis-ai_1.0.0_amd64.deb">
+      <img src="https://img.shields.io/badge/Descargar_.deb_(Linux_x64)-v1.0.0-171717?style=for-the-badge&logo=linux&logoColor=white" alt="Descargar SIMBIOSIS AI .deb para Linux" />
+    </a>
+    &nbsp;
+    <a href="https://github.com/darwinsin822/simbiosis-ai/releases/latest">
+      <img src="https://img.shields.io/badge/Ver_Release-GitHub-2563EB?style=for-the-badge&logo=github&logoColor=white" alt="Ver Release en GitHub" />
+    </a>
+  </p>
+  <p>
+    <strong>Descarga directa (Linux Mint / Ubuntu x64):</strong>
+    <a href="https://github.com/darwinsin822/simbiosis-ai/releases/latest/download/simbiosis-ai_1.0.0_amd64.deb">simbiosis-ai_1.0.0_amd64.deb</a>
+  </p>
 </div>
+
+---
+
+## Instalación rápida (.deb)
+
+```bash
+wget https://github.com/darwinsin822/simbiosis-ai/releases/latest/download/simbiosis-ai_1.0.0_amd64.deb
+sudo dpkg -i simbiosis-ai_1.0.0_amd64.deb
+```
 
 ---
 
 ## Capturas de pantalla
 
-### Dashboard — Blanco Puro y Modo Oscuro
-| Blanco Puro | Modo Oscuro |
+### Dashboard principal y AI Workspace (Quad + Broadcast automático)
+| Dashboard | AI Workspace (Quad + Broadcast) |
 | :---: | :---: |
-| ![Dashboard Blanco Puro](docs/screenshots/dashboard-white.png) | ![Dashboard Modo Oscuro](docs/screenshots/dashboard-dark.png) |
+| ![Dashboard](docs/screenshots/dashboard-white.png) | ![AI Workspace Quad](docs/screenshots/workspace-quad.png) |
 
-### Temas dopamínicos y configuración de modelos
-| Configuración (Blanco Puro) | Sunset Pop (Dopamínico) |
+### Juez de Respuestas (`Ctrl+J`) y catálogo de modelos
+| Juez de Respuestas (Mejor respuesta) | Modelos web (Qwen, Kimi, Perplexity, Grok…) |
 | :---: | :---: |
-| ![Configuración Blanco Puro](docs/screenshots/settings-white.png) | ![Configuración Sunset Pop](docs/screenshots/settings-dopamine-sunset.png) |
+| ![Juez de Respuestas](docs/screenshots/workspace-judge.png) | ![Catálogo de modelos](docs/screenshots/models-catalog.png) |
 
-### Integraciones y AI Workspace
-| Integraciones (Menta Eléctrica) | AI Workspace (Quad + Broadcast + Juez) |
+### Integraciones locales y temas visuales
+| Integraciones (OpenCode, Antigravity, Git, MCP) | Temas (Clásicos + Dopamínicos) |
 | :---: | :---: |
-| ![Integraciones Menta Eléctrica](docs/screenshots/integrations-mint.png) | ![AI Workspace Quad](docs/screenshots/workspace-quad.png) |
+| ![Integraciones](docs/screenshots/integrations.png) | ![Temas visuales](docs/screenshots/themes-showcase.png) |
 
 ---
 
@@ -58,17 +80,7 @@ SIMBIOSIS AI aplica endurecimiento estricto para evitar filtración de credencia
 
 ---
 
-## Stack tecnológico
-
-- **Electron** + **electron-vite** + **electron-builder** (`.deb` y `AppImage`)
-- **React 18** + **TypeScript** + **Tailwind CSS** + **Lucide Icons**
-- **Zustand** + **React Router** + **Zod**
-- **SQLite** (`better-sqlite3`, modo WAL)
-- **Vitest** (pruebas unitarias bajo ABI de Electron) + **Playwright** (E2E)
-
----
-
-## Instalación y desarrollo en Linux Mint
+## Desarrollo desde código fuente
 
 ```bash
 git clone https://github.com/darwinsin822/simbiosis-ai.git
@@ -84,13 +96,7 @@ npm run typecheck   # Verificación de tipos TypeScript (node + web)
 npm test            # Pruebas unitarias en Vitest (ABI Electron)
 npm run build       # Compilación de main, preload y renderer
 npm run test:e2e    # Pruebas E2E aisladas con Playwright
-```
-
-### Generar e instalar paquete `.deb`
-
-```bash
-npm run pack:deb
-sudo dpkg -i dist/simbiosis-ai_1.0.0_amd64.deb
+npm run pack:deb    # Generar paquete .deb en dist/
 ```
 
 ---
